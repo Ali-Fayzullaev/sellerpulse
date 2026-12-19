@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+dist
+.next
+coverage
+docs/ozon
+sellerpulse-v1.md
