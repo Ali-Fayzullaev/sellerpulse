@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { healthResponse } from '@sellerpulse/shared';
 
+export { buildDeepSeekServer, type DeepSeekMockMode } from './deepseek/server.js';
 export { buildTelegramServer, type TelegramMockMode } from './telegram/server.js';
 export { buildWbServer } from './wb/server.js';
 

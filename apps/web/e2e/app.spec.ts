@@ -122,7 +122,7 @@ test.describe('layout at 390 and 1440 px, light and dark', () => {
         const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
         expect(dark).toBe(scheme === 'dark');
 
-        for (const path of ['/dashboard', '/orders', '/shops', '/settings']) {
+        for (const path of ['/dashboard', '/orders', '/reviews', '/shops', '/settings']) {
           await page.goto(path);
           await expect(page.getByText('Загрузка…')).toBeHidden();
           await page.waitForLoadState('networkidle');

@@ -5,3 +5,4 @@ export * from './shops.js';
 export * from './dashboard.js';
 export * from './quiet-hours.js';
 export * from './notifications.js';
+export * from './reviews.js';

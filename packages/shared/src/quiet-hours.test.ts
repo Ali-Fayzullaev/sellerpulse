@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { isQuietTime, isValidTimezone, sendAfterQuietHours } from './quiet-hours.js';
+import {
+  isQuietTime,
+  isValidTimezone,
+  localDate,
+  nextLocalMidnight,
+  sendAfterQuietHours,
+} from './quiet-hours.js';
 
 const at = (iso: string) => new Date(iso);
 
@@ -61,5 +67,26 @@ describe('isValidTimezone', () => {
     expect(isValidTimezone('Asia/Yekaterinburg')).toBe(true);
     expect(isValidTimezone('Mars/Olympus')).toBe(false);
     expect(isValidTimezone('')).toBe(false);
+  });
+});
+
+describe('localDate and nextLocalMidnight', () => {
+  it('give the day and the next midnight in the user timezone', () => {
+    // 22:30 UTC on Mar 15 is already Mar 16 01:30 in Moscow.
+    const now = new Date('2026-03-15T22:30:00Z');
+    expect(localDate(now, 'Europe/Moscow')).toBe('2026-03-16');
+    expect(localDate(now, 'America/New_York')).toBe('2026-03-15');
+    expect(nextLocalMidnight(now, 'Europe/Moscow')).toEqual(new Date('2026-03-16T21:00:00Z'));
+  });
+
+  it('handle the daylight saving switch', () => {
+    // Berlin, Mar 28 23:00 (UTC+1): next midnight is Mar 29 00:00, still UTC+1.
+    expect(nextLocalMidnight(new Date('2026-03-28T22:00:00Z'), 'Europe/Berlin')).toEqual(
+      new Date('2026-03-28T23:00:00Z'),
+    );
+    // Mar 29 12:00 (UTC+2 already): next midnight Mar 30 00:00 = Mar 29 22:00 UTC.
+    expect(nextLocalMidnight(new Date('2026-03-29T10:00:00Z'), 'Europe/Berlin')).toEqual(
+      new Date('2026-03-29T22:00:00Z'),
+    );
   });
 });

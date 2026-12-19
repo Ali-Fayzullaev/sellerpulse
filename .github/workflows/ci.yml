@@ -69,6 +69,7 @@ jobs:
           curl -fsS http://localhost:4010/health
           curl -fsS http://localhost:4020/health
           curl -fsS http://localhost:4030/health
+          curl -fsS http://localhost:4040/health
           curl -fsS -o /dev/null http://localhost:3100
           docker compose logs worker | grep "worker is up, redis ok"
           docker compose logs worker | grep "telegram polling started"

@@ -80,3 +80,20 @@ export function sendAfterQuietHours(now: Date, timezone: string): Date {
 export function isQuietTime(now: Date, timezone: string): boolean {
   return sendAfterQuietHours(now, timezone).getTime() > now.getTime();
 }
+
+/** The calendar day in the user's timezone, "YYYY-MM-DD". */
+export function localDate(now: Date, timezone: string): string {
+  const p = localParts(now.getTime(), timezone);
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`;
+}
+
+/** The next 00:00 in the user's timezone: when daily limits start again. */
+export function nextLocalMidnight(now: Date, timezone: string): Date {
+  // Noon tomorrow is safely "tomorrow" whatever the offset or a DST switch.
+  const today = localParts(now.getTime(), timezone);
+  const tomorrow = localParts(
+    zonedTimeToUtc(today.year, today.month, today.day, 12, timezone) + 24 * 3600_000,
+    timezone,
+  );
+  return new Date(zonedTimeToUtc(tomorrow.year, tomorrow.month, tomorrow.day, 0, timezone));
+}

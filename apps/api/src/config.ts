@@ -30,6 +30,13 @@ const envSchema = z.object({
    * the mock chat page for the demo stack.
    */
   TELEGRAM_LINK_BASE: z.url().default('http://localhost:4030/chat'),
+  /** DeepSeek (OpenAI format). The mock for development; https://api.deepseek.com for real. */
+  DEEPSEEK_API_URL: z.url().default('http://localhost:4040'),
+  /** Secret. Empty: AI drafts are off. */
+  DEEPSEEK_API_KEY: z.string().default(''),
+  DEEPSEEK_MODEL: z.string().min(1).default('deepseek-flash'),
+  DEEPSEEK_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(0).default(20),
 });
 
 export type AppConfig = Omit<z.infer<typeof envSchema>, 'COOKIE_SECURE'> & {

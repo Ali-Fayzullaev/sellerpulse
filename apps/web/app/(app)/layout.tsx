@@ -9,6 +9,7 @@ import { ThemeToggle } from '@/components/theme-toggle';
 const NAV = [
   { href: '/dashboard', label: 'Панель' },
   { href: '/orders', label: 'Заказы' },
+  { href: '/reviews', label: 'Отзывы' },
   { href: '/shops', label: 'Магазины' },
   { href: '/settings', label: 'Настройки' },
 ];
@@ -33,7 +34,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   }
 
   const nav = (
-    <nav aria-label="Разделы" className="flex gap-1 lg:flex-col">
+    <nav
+      aria-label="Разделы"
+      className="-mx-1 flex gap-1 overflow-x-auto px-1 whitespace-nowrap lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0"
+    >
       {NAV.map((item) => {
         const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (

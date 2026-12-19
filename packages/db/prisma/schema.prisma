@@ -27,6 +27,7 @@ model User {
   telegram       TelegramLink?
   telegramTokens TelegramLinkToken[]
   notifications  Notification[]
+  reviewDrafts   ReviewDraft[]
 }
 
 enum EmailTokenType {
@@ -198,7 +199,8 @@ model Review {
   publishedAt       DateTime
   syncedAt          DateTime @default(now()) @updatedAt
 
-  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shop  Shop         @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  draft ReviewDraft?
 
   @@unique([shopId, externalId])
   @@index([shopId, publishedAt])
@@ -302,4 +304,21 @@ model Notification {
 
   @@index([status, sendAfter])
   @@index([userId, createdAt])
+}
+
+/// The latest AI draft of a reply to a review. Never sent to the marketplace by SellerPulse:
+/// the seller copies it into the marketplace account by hand.
+model ReviewDraft {
+  reviewId  String   @id @db.Uuid
+  userId    String   @db.Uuid
+  text      String
+  /// Which model wrote it, e.g. deepseek-flash.
+  model     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
