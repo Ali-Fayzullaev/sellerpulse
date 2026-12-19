@@ -49,6 +49,8 @@ services:
     environment:
       MOCK_WB_PORT: 4010
       MOCK_OZON_PORT: 4020
+      MOCK_MODE: ${MOCK_MODE:-normal}
+      MOCK_RATE_LIMITS: ${MOCK_RATE_LIMITS:-on}
     ports:
       - '127.0.0.1:${MOCK_WB_PORT:-4010}:4010'
       - '127.0.0.1:${MOCK_OZON_PORT:-4020}:4020'
@@ -104,10 +106,10 @@ services:
     environment:
       DATABASE_URL: *db-url
       REDIS_URL: redis://redis:6379
-      WB_CONTENT_API_URL: http://mock:4010
-      WB_ANALYTICS_API_URL: http://mock:4010
-      WB_FEEDBACKS_API_URL: http://mock:4010
-      WB_COMMON_API_URL: http://mock:4010
+      WB_CONTENT_API_URL: http://mock:4010/content-api
+      WB_ANALYTICS_API_URL: http://mock:4010/seller-analytics-api
+      WB_FEEDBACKS_API_URL: http://mock:4010/feedbacks-api
+      WB_COMMON_API_URL: http://mock:4010/common-api
       OZON_API_URL: http://mock:4020
     depends_on:
       postgres: { condition: service_healthy }
