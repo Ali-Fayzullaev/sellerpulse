@@ -216,7 +216,7 @@ export function wbProducts(seller: WbSellerProfile): WbProduct[] {
 /** Every 7th card is "edited" each day, so incremental card sync has something to fetch. */
 export function cardUpdatedAt(product: WbProduct, now: number): number {
   const today = Math.floor(now / DAY) * DAY;
-  const editMinute = (product.nmID % 1440) * MINUTE;
+  const editMinute = ((product.nmID * 7919) % 1440) * MINUTE;
   if (product.nmID % 7 === Math.floor(now / DAY) % 7 && today + editMinute <= now) {
     return today + editMinute;
   }
