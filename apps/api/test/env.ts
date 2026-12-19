@@ -24,5 +24,6 @@ export function testEnv(): Record<string, string> {
     JWT_ACCESS_SECRET: 'test-only-secret-not-used-anywhere-else-0123456789',
     WEB_URL: 'http://web.test',
     WEB_ORIGIN: 'http://web.test',
+    ENCRYPTION_KEY: Buffer.alloc(32, 7).toString('base64'),
   };
 }

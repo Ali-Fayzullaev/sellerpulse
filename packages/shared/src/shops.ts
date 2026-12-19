@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { marketplaceSchema } from './marketplace.js';
+
+/** API keys are opaque strings; only basic sanity checks here. */
+const apiKeySchema = z
+  .string()
+  .trim()
+  .min(8, 'Ключ слишком короткий')
+  .max(4096, 'Ключ слишком длинный');
+
+export const connectShopSchema = z.discriminatedUnion('marketplace', [
+  z.object({ marketplace: z.literal('WB'), apiKey: apiKeySchema }),
+  z.object({
+    marketplace: z.literal('OZON'),
+    clientId: z
+      .string()
+      .trim()
+      .regex(/^\d{1,20}$/, 'Client-Id — это число'),
+    apiKey: apiKeySchema,
+  }),
+]);
+export type ConnectShopInput = z.infer<typeof connectShopSchema>;
+
+export const shopStatusSchema = z.enum(['ACTIVE', 'INVALID_KEY']);
+
+/** What the API returns about a shop. Never contains the key. */
+export const shopResponseSchema = z.object({
+  id: z.uuid(),
+  marketplace: marketplaceSchema,
+  name: z.string(),
+  status: shopStatusSchema,
+  scopes: z.array(z.string()),
+  createdAt: z.string(),
+});
+export type ShopResponse = z.infer<typeof shopResponseSchema>;

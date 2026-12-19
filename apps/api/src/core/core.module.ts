@@ -1,10 +1,12 @@
 import { Global, Inject, Module, type OnApplicationShutdown } from '@nestjs/common';
+import { SecretBox } from '@sellerpulse/crypto';
 import { createPrismaClient, type PrismaClient } from '@sellerpulse/db';
 import { Redis } from 'ioredis';
 import { APP_CONFIG, loadConfig, type AppConfig } from '../config.js';
 import { SmtpMailer } from './mailer.js';
+import { MarketplaceClients } from './marketplaces.js';
 import { RateLimiter } from './rate-limiter.js';
-import { MAILER, PRISMA, REDIS } from './tokens.js';
+import { MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX } from './tokens.js';
 
 @Global()
 @Module({
@@ -25,9 +27,19 @@ import { MAILER, PRISMA, REDIS } from './tokens.js';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => new SmtpMailer(config.SMTP_URL, config.MAIL_FROM),
     },
+    {
+      provide: SECRET_BOX,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new SecretBox(config.ENCRYPTION_KEY),
+    },
+    {
+      provide: MARKETPLACES,
+      inject: [APP_CONFIG],
+      useFactory: (config: AppConfig) => new MarketplaceClients(config),
+    },
     RateLimiter,
   ],
-  exports: [APP_CONFIG, PRISMA, REDIS, MAILER, RateLimiter],
+  exports: [APP_CONFIG, PRISMA, REDIS, MAILER, SECRET_BOX, MARKETPLACES, RateLimiter],
 })
 export class CoreModule implements OnApplicationShutdown {
   constructor(

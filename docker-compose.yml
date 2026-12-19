@@ -84,12 +84,18 @@ services:
       SMTP_URL: smtp://mailpit:1025
       WEB_URL: ${WEB_ORIGIN:-http://localhost:3100}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set JWT_ACCESS_SECRET in .env (32+ chars)}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env (32 bytes, base64)}
+      WB_COMMON_API_URL: ${WB_COMMON_API_URL:-http://mock:4010/common-api}
+      WB_CONTENT_API_URL: ${WB_CONTENT_API_URL:-http://mock:4010/content-api}
+      WB_ANALYTICS_API_URL: ${WB_ANALYTICS_API_URL:-http://mock:4010/seller-analytics-api}
+      WB_FEEDBACKS_API_URL: ${WB_FEEDBACKS_API_URL:-http://mock:4010/feedbacks-api}
     ports:
       - '127.0.0.1:${API_HOST_PORT:-3101}:3001'
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
       mailpit: { condition: service_started }
+      mock: { condition: service_healthy }
     healthcheck:
       test:
         - CMD
