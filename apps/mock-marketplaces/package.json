@@ -20,5 +20,11 @@
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/servers.ts",
+      "default": "./dist/servers.js"
+    }
   }
 }
