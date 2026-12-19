@@ -109,7 +109,7 @@ describe('Telegram link', () => {
     const a = await seller('a@example.test');
     const b = await seller('b@example.test');
     for (const [userId, chatId] of [
-      [a.userId, 111n],
+      [a.userId, 987654321123n],
       [b.userId, 222n],
     ] as const) {
       await ctx.prisma.telegramLink.create({ data: { userId, chatId, username: 'demo_user' } });
@@ -126,7 +126,7 @@ describe('Telegram link', () => {
 
     const linked = await ctx.http.get('/settings/notifications').set(a.auth).expect(200);
     expect(linked.body.telegram).toMatchObject({ linked: true, username: 'demo_user' });
-    expect(JSON.stringify(linked.body)).not.toContain('111');
+    expect(JSON.stringify(linked.body)).not.toContain('987654321123');
 
     await ctx.http.delete('/telegram/link').set(a.auth).expect(204);
     await ctx.http.delete('/telegram/link').set(a.auth).expect(404);
