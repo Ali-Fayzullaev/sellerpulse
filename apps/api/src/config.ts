@@ -1,12 +1,28 @@
 import { z } from 'zod';
 
+const booleanString = z.enum(['true', 'false']).transform((value) => value === 'true');
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(3001),
-  WEB_ORIGIN: z.url().default('http://localhost:3000'),
+  WEB_ORIGIN: z.url().default('http://localhost:3100'),
+  /** Base URL for links in emails (verify email, reset password). */
+  WEB_URL: z.url().default('http://localhost:3100'),
+  DATABASE_URL: z.string().min(1),
+  REDIS_URL: z.string().default('redis://localhost:16379'),
+  JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),
+  ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(900),
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
+  COOKIE_SECURE: booleanString.optional(),
+  SMTP_URL: z.string().default('smtp://localhost:1025'),
+  MAIL_FROM: z.string().default('SellerPulse <no-reply@sellerpulse.local>'),
 });
 
-export type AppConfig = z.infer<typeof envSchema>;
+export type AppConfig = Omit<z.infer<typeof envSchema>, 'COOKIE_SECURE'> & {
+  COOKIE_SECURE: boolean;
+};
+
+export const APP_CONFIG = Symbol('APP_CONFIG');
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const result = envSchema.safeParse(env);
@@ -14,5 +30,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // Print only variable names and problems, never values.
     throw new Error(`Invalid environment: ${z.prettifyError(result.error)}`);
   }
-  return result.data;
+  const data = result.data;
+  return { ...data, COOKIE_SECURE: data.COOKIE_SECURE ?? data.NODE_ENV === 'production' };
 }
