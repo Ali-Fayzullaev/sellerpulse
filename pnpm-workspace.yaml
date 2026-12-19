@@ -7,3 +7,8 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+
+# Security fixes in transitive dependencies (see docs/security-check.md).
+overrides:
+  # GHSA-7589-6fvf-x4pw, via prisma > @prisma/config.
+  effect: '>=3.22.1 <4'

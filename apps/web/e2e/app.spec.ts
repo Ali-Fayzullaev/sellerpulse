@@ -136,3 +136,10 @@ test.describe('layout at 390 and 1440 px, light and dark', () => {
     }
   }
 });
+
+test('pages cannot be framed by other sites', async ({ request }) => {
+  const res = await request.get('/login');
+  expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+  expect(res.headers()['x-frame-options']).toBe('DENY');
+  expect(res.headers()['x-powered-by']).toBeUndefined();
+});
