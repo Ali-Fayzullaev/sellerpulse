@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FixedClock } from '../common/clock.js';
-import { buildWbServer } from './server.js';
+import { buildWbServer, type WbServerOptions } from './server.js';
 
 const NOW = Date.parse('2026-12-19T12:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -11,7 +11,7 @@ const auth = (key = KEY) => ({ authorization: key });
 let clock: FixedClock;
 let app: FastifyInstance;
 
-function build(control: Parameters<typeof buildWbServer>[0]['control'] = {}) {
+function build(control: WbServerOptions['control'] = {}) {
   clock = new FixedClock(NOW);
   app = buildWbServer({ clock, control });
 }
