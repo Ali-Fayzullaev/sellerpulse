@@ -18,6 +18,24 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: sellerpulse
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: sellerpulse
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U sellerpulse" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://sellerpulse:ci-only-password@localhost:5432/sellerpulse_test
+      TEST_REDIS_URL: redis://localhost:6379/1
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -39,11 +57,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Create .env for CI
-        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+          echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)" >> .env
       - run: docker compose up -d --build --wait --wait-timeout 180
       - name: Check services
         run: |
           curl -fsS http://localhost:3101/health
+          curl -fsS -o /dev/null -w '%{http_code}' http://localhost:3101/me | grep 401
           curl -fsS http://localhost:4010/health
           curl -fsS http://localhost:4020/health
           curl -fsS -o /dev/null http://localhost:3100

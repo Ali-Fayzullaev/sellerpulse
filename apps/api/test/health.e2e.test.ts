@@ -1,25 +1,19 @@
-import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { AppModule } from '../src/app.module.js';
+import { createTestApp, type TestContext } from './helpers.js';
 
 describe('GET /health', () => {
-  let app: INestApplication;
+  let ctx: TestContext;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
+    ctx = await createTestApp();
   });
 
   afterAll(async () => {
-    await app.close();
+    await ctx.app.close();
   });
 
   it('returns ok', async () => {
-    const res = await request(app.getHttpServer()).get('/health').expect(200);
+    const res = await ctx.http.get('/health').expect(200);
     expect(res.body).toEqual({ status: 'ok', service: 'api' });
   });
 });
