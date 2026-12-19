@@ -4,6 +4,7 @@ import { loadConfig } from './config.js';
 const required = {
   DATABASE_URL: 'postgresql://u@localhost:5432/db',
   JWT_ACCESS_SECRET: 'x'.repeat(32),
+  ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
 };
 
 describe('loadConfig', () => {
@@ -26,9 +27,13 @@ describe('loadConfig', () => {
     expect(() => loadConfig(env)).not.toThrow(/tiny-secret/);
   });
 
+  it('rejects an encryption key of the wrong size without printing it', () => {
+    const env = { ...required, ENCRYPTION_KEY: Buffer.from('short-key-value').toString('base64') };
+    expect(() => loadConfig(env)).toThrow(/ENCRYPTION_KEY/);
+    expect(() => loadConfig(env)).not.toThrow(new RegExp(env.ENCRYPTION_KEY));
+  });
+
   it('requires DATABASE_URL', () => {
-    expect(() => loadConfig({ JWT_ACCESS_SECRET: required.JWT_ACCESS_SECRET })).toThrow(
-      /DATABASE_URL/,
-    );
+    expect(() => loadConfig({ ...required, DATABASE_URL: undefined })).toThrow(/DATABASE_URL/);
   });
 });

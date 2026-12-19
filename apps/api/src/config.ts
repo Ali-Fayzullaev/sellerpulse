@@ -16,6 +16,15 @@ const envSchema = z.object({
   COOKIE_SECURE: booleanString.optional(),
   SMTP_URL: z.string().default('smtp://localhost:1025'),
   MAIL_FROM: z.string().default('SellerPulse <no-reply@sellerpulse.local>'),
+  /** 32 random bytes in base64: encrypts seller API keys. */
+  ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes encoded as base64'),
+  WB_COMMON_API_URL: z.url().default('http://localhost:4010/common-api'),
+  WB_CONTENT_API_URL: z.url().default('http://localhost:4010/content-api'),
+  WB_ANALYTICS_API_URL: z.url().default('http://localhost:4010/seller-analytics-api'),
+  WB_FEEDBACKS_API_URL: z.url().default('http://localhost:4010/feedbacks-api'),
+  MARKETPLACE_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
 });
 
 export type AppConfig = Omit<z.infer<typeof envSchema>, 'COOKIE_SECURE'> & {

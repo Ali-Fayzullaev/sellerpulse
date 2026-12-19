@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, LoggerService } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { PrismaClient } from '@sellerpulse/db';
 import type { Redis } from 'ioredis';
@@ -19,13 +19,16 @@ export interface TestContext {
   redis: Redis;
 }
 
-export async function createTestApp(): Promise<TestContext> {
+export async function createTestApp(
+  options: { logger?: LoggerService } = {},
+): Promise<TestContext> {
   const mailer = new InMemoryMailer();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MAILER)
     .useValue(mailer)
     .compile();
   const app = moduleRef.createNestApplication();
+  if (options.logger) app.useLogger(options.logger);
   configureApp(app, app.get<AppConfig>(APP_CONFIG));
   await app.init();
   return {
