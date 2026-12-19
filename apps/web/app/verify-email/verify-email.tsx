@@ -1,6 +1,7 @@
 'use client';
 
 import { emailLinkTokenSchema } from '@sellerpulse/shared';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Notice } from '@/components/auth-card';
@@ -31,7 +32,11 @@ export function VerifyEmail() {
       <Notice kind={state.kind}>{state.text}</Notice>
       {state.kind === 'ok' && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          Теперь можно войти. Страница входа появится на шаге 7, пока вход работает через API.
+          Теперь можно{' '}
+          <Link className="underline" href="/login">
+            войти
+          </Link>
+          .
         </p>
       )}
     </>

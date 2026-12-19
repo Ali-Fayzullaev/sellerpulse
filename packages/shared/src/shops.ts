@@ -24,7 +24,9 @@ export type ConnectShopInput = z.infer<typeof connectShopSchema>;
 export const shopStatusSchema = z.enum(['ACTIVE', 'INVALID_KEY']);
 
 export const syncEntitySchema = z.enum(['PRODUCTS', 'STOCKS', 'ORDERS', 'REVIEWS']);
+export type SyncEntity = z.infer<typeof syncEntitySchema>;
 export const syncStatusSchema = z.enum(['IDLE', 'RUNNING', 'OK', 'ERROR']);
+export type SyncStatus = z.infer<typeof syncStatusSchema>;
 
 /** Last sync of one kind of data, shown next to the shop. */
 export const shopSyncSchema = z.object({

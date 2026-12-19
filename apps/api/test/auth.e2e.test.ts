@@ -1,6 +1,6 @@
 import { SignJWT } from 'jose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { EMAIL_SEND_LIMIT, LOGIN_LIMITS } from '../src/auth/auth.service.js';
+import { EMAIL_SEND_LIMIT, LOGIN_LIMITS, REFRESH_GRACE_SEC } from '../src/auth/auth.service.js';
 import {
   cookiePair,
   createTestApp,
@@ -270,16 +270,61 @@ describe('refresh token rotation', () => {
     const { cookie: stolen } = await login(ctx, EMAIL);
     const res = await ctx.http.post('/auth/refresh').set('Cookie', stolen).expect(200);
     const legit = cookiePair(refreshCookie(res));
+    // The owner keeps using the session: the replacement is now used.
+    const later = await ctx.http.post('/auth/refresh').set('Cookie', legit).expect(200);
+    const latest = cookiePair(refreshCookie(later));
 
     await ctx.http.post('/auth/refresh').set('Cookie', stolen).expect(401);
-    await ctx.http.post('/auth/refresh').set('Cookie', legit).expect(401);
+    await ctx.http.post('/auth/refresh').set('Cookie', latest).expect(401);
+  });
+
+  it('a lost refresh answer can be retried within the grace period', async () => {
+    await registerVerified(ctx, EMAIL);
+    const { cookie: first } = await login(ctx, EMAIL);
+    // The server rotates, but the browser never stores the answer (page reload).
+    const lost = cookiePair(
+      refreshCookie(await ctx.http.post('/auth/refresh').set('Cookie', first).expect(200)),
+    );
+
+    const retry = await ctx.http.post('/auth/refresh').set('Cookie', first).expect(200);
+    const current = cookiePair(refreshCookie(retry));
+    expect(current).not.toBe(lost);
+    await ctx.http.get('/me').set('Authorization', `Bearer ${retry.body.accessToken}`).expect(200);
+    await ctx.http.post('/auth/refresh').set('Cookie', current).expect(200);
+    // The lost token was retired and cannot be used.
+    await ctx.http.post('/auth/refresh').set('Cookie', lost).expect(401);
+  });
+
+  it('after the grace period an old token is treated as stolen', async () => {
+    await registerVerified(ctx, EMAIL);
+    const { cookie: old } = await login(ctx, EMAIL);
+    const res = await ctx.http.post('/auth/refresh').set('Cookie', old).expect(200);
+    const current = cookiePair(refreshCookie(res));
+    await ctx.prisma.refreshToken.updateMany({
+      where: { revokedAt: { not: null } },
+      data: { revokedAt: new Date(Date.now() - (REFRESH_GRACE_SEC + 5) * 1000) },
+    });
+
+    await ctx.http.post('/auth/refresh').set('Cookie', old).expect(401);
+    await ctx.http.post('/auth/refresh').set('Cookie', current).expect(401);
+  });
+
+  it('a logged-out token is never revived', async () => {
+    await registerVerified(ctx, EMAIL);
+    const { cookie } = await login(ctx, EMAIL);
+    await ctx.http.post('/auth/logout').set('Cookie', cookie).expect(204);
+    await ctx.http.post('/auth/refresh').set('Cookie', cookie).expect(401);
   });
 
   it('other sessions are not affected by reuse in one family', async () => {
     await registerVerified(ctx, EMAIL);
     const laptop = await login(ctx, EMAIL);
     const phone = await login(ctx, EMAIL);
-    await ctx.http.post('/auth/refresh').set('Cookie', laptop.cookie).expect(200);
+    const rotated = await ctx.http.post('/auth/refresh').set('Cookie', laptop.cookie).expect(200);
+    await ctx.http
+      .post('/auth/refresh')
+      .set('Cookie', cookiePair(refreshCookie(rotated)))
+      .expect(200);
     await ctx.http.post('/auth/refresh').set('Cookie', laptop.cookie).expect(401);
     await ctx.http.post('/auth/refresh').set('Cookie', phone.cookie).expect(200);
   });

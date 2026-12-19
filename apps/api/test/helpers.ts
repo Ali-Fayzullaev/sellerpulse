@@ -8,7 +8,7 @@ import { expect } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { APP_CONFIG, type AppConfig } from '../src/config.js';
 import { InMemoryMailer, type MailMessage } from '../src/core/mailer.js';
-import { MAILER, PRISMA, REDIS } from '../src/core/tokens.js';
+import { CLOCK, MAILER, PRISMA, REDIS, type Clock } from '../src/core/tokens.js';
 import { configureApp } from '../src/setup.js';
 
 export interface TestContext {
@@ -20,12 +20,14 @@ export interface TestContext {
 }
 
 export async function createTestApp(
-  options: { logger?: LoggerService } = {},
+  options: { logger?: LoggerService; clock?: Clock } = {},
 ): Promise<TestContext> {
   const mailer = new InMemoryMailer();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(MAILER)
     .useValue(mailer)
+    .overrideProvider(CLOCK)
+    .useValue(options.clock ?? { now: () => new Date() })
     .compile();
   const app = moduleRef.createNestApplication();
   if (options.logger) app.useLogger(options.logger);

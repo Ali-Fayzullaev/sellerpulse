@@ -6,7 +6,7 @@ import { APP_CONFIG, loadConfig, type AppConfig } from '../config.js';
 import { SmtpMailer } from './mailer.js';
 import { MarketplaceClients } from './marketplaces.js';
 import { RateLimiter } from './rate-limiter.js';
-import { MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX } from './tokens.js';
+import { CLOCK, MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX, type Clock } from './tokens.js';
 
 @Global()
 @Module({
@@ -37,9 +37,10 @@ import { MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX } from './tokens.js';
       inject: [APP_CONFIG],
       useFactory: (config: AppConfig) => new MarketplaceClients(config),
     },
+    { provide: CLOCK, useValue: { now: () => new Date() } satisfies Clock },
     RateLimiter,
   ],
-  exports: [APP_CONFIG, PRISMA, REDIS, MAILER, SECRET_BOX, MARKETPLACES, RateLimiter],
+  exports: [CLOCK, APP_CONFIG, PRISMA, REDIS, MAILER, SECRET_BOX, MARKETPLACES, RateLimiter],
 })
 export class CoreModule implements OnApplicationShutdown {
   constructor(

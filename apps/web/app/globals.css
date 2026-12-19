@@ -1,5 +1,21 @@
 @import 'tailwindcss';
 
+/* Dark mode follows the .dark class on <html>, set by the theme script in layout.tsx. */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  /* Chart: one series, aqua slot of the validated reference palette. */
+  --chart-bar: #00b894;
+  --chart-bar-hover: #009c7d;
+  --chart-grid: #e4e4e7;
+  --chart-text: #71717a;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --chart-bar: #00a888;
+  --chart-bar-hover: #1fc4a2;
+  --chart-grid: #27272a;
+  --chart-text: #a1a1aa;
 }

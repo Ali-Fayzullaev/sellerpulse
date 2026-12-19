@@ -19,6 +19,9 @@ COPY . .
 # Baked into the browser bundle at build time.
 ARG NEXT_PUBLIC_API_URL=http://localhost:3001
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# 1 shows the mock demo keys on the connect form.
+ARG NEXT_PUBLIC_DEMO_MODE=
+ENV NEXT_PUBLIC_DEMO_MODE=$NEXT_PUBLIC_DEMO_MODE
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN pnpm build
 

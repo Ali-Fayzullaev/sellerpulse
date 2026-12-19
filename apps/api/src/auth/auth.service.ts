@@ -27,6 +27,8 @@ import { PasswordService } from './password.service.js';
 const HOUR = 60 * 60;
 const VERIFY_TTL_SEC = 24 * HOUR;
 const RESET_TTL_SEC = 1 * HOUR;
+/** How long a just-rotated refresh token may come back because its answer was lost. */
+export const REFRESH_GRACE_SEC = 30;
 
 /** Login limits: per email+IP (stops guessing one account) and per IP (stops spraying many). */
 export const LOGIN_LIMITS = {
@@ -188,6 +190,7 @@ export class AuthService {
     if (!stored) throw invalidRefresh();
 
     if (stored.revokedAt) {
+      if (await this.retireLostReplacement(stored)) return this.rotate(stored);
       await this.revokeFamily(stored.familyId);
       this.logger.warn(`refresh token reuse detected, family revoked (user ${stored.userId})`);
       throw invalidRefresh();
@@ -203,7 +206,38 @@ export class AuthService {
       await this.revokeFamily(stored.familyId);
       throw invalidRefresh();
     }
+    return this.rotate(stored);
+  }
 
+  /**
+   * A rotated token came back. Usually that is theft, but there is one innocent case:
+   * the browser sent the refresh, the server rotated, and the answer with the new cookie
+   * was lost (page reload, closed tab, bad network). Then the replacement was never used.
+   *
+   * Within a short grace period, if the replacement is still unused, retire it and let
+   * the old token rotate once more. A replacement that was already used means two
+   * parties hold the family: that is reuse, and the caller revokes the family.
+   */
+  private async retireLostReplacement(stored: {
+    revokedAt: Date | null;
+    replacedById: string | null;
+    expiresAt: Date;
+  }): Promise<boolean> {
+    if (!stored.revokedAt || !stored.replacedById) return false; // logout: never revived
+    if (stored.expiresAt <= new Date()) return false;
+    if (Date.now() - stored.revokedAt.getTime() > REFRESH_GRACE_SEC * 1000) return false;
+    const retired = await this.prisma.refreshToken.updateMany({
+      where: { id: stored.replacedById, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return retired.count === 1;
+  }
+
+  private async rotate(stored: {
+    id: string;
+    userId: string;
+    familyId: string;
+  }): Promise<IssuedTokens> {
     const tokens = await this.issueTokens(stored.userId, stored.familyId);
     const next = await this.prisma.refreshToken.findUniqueOrThrow({
       where: { tokenHash: sha256(tokens.refreshToken) },

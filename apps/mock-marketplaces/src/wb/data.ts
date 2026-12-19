@@ -105,15 +105,51 @@ export interface WbFeedbackPlan {
 }
 
 const SUBJECTS = [
-  { id: 192, name: 'Футболки', sizes: ['S', 'M', 'L', 'XL'], price: [790, 1890] },
-  { id: 105, name: 'Носки', sizes: ['36-38', '39-41', '42-44'], price: [190, 490] },
-  { id: 4561, name: 'Кружки', sizes: ['0'], price: [350, 990] },
-  { id: 2087, name: 'Рюкзаки', sizes: ['0'], price: [1990, 5490] },
-  { id: 39, name: 'Шапки', sizes: ['54-56', '56-58'], price: [490, 1290] },
-  { id: 3460, name: 'Чехлы для телефонов', sizes: ['0'], price: [290, 890] },
+  {
+    id: 192,
+    name: 'Футболки',
+    item: 'футболка',
+    gender: 'f',
+    sizes: ['S', 'M', 'L', 'XL'],
+    price: [790, 1890],
+  },
+  {
+    id: 105,
+    name: 'Носки',
+    item: 'носки',
+    gender: 'pl',
+    sizes: ['36-38', '39-41', '42-44'],
+    price: [190, 490],
+  },
+  { id: 4561, name: 'Кружки', item: 'кружка', gender: 'f', sizes: ['0'], price: [350, 990] },
+  { id: 2087, name: 'Рюкзаки', item: 'рюкзак', gender: 'm', sizes: ['0'], price: [1990, 5490] },
+  {
+    id: 39,
+    name: 'Шапки',
+    item: 'шапка',
+    gender: 'f',
+    sizes: ['54-56', '56-58'],
+    price: [490, 1290],
+  },
+  {
+    id: 3460,
+    name: 'Чехлы для телефонов',
+    item: 'чехол для телефона',
+    gender: 'm',
+    sizes: ['0'],
+    price: [290, 890],
+  },
 ] as const;
 
-const ADJECTIVES = ['Базовая', 'Тёплая', 'Яркая', 'Классическая', 'Лёгкая', 'Городская'];
+/** Adjective forms, so the title agrees with the item: «Тёплый рюкзак», «Тёплые носки». */
+const ADJECTIVES = [
+  { f: 'Базовая', m: 'Базовый', pl: 'Базовые' },
+  { f: 'Тёплая', m: 'Тёплый', pl: 'Тёплые' },
+  { f: 'Яркая', m: 'Яркий', pl: 'Яркие' },
+  { f: 'Классическая', m: 'Классический', pl: 'Классические' },
+  { f: 'Лёгкая', m: 'Лёгкий', pl: 'Лёгкие' },
+  { f: 'Городская', m: 'Городской', pl: 'Городские' },
+];
 const CITIES = [
   ['Москва', 'Центральный федеральный округ'],
   ['Санкт-Петербург', 'Северо-Западный федеральный округ'],
@@ -200,7 +236,7 @@ export function wbProducts(seller: WbSellerProfile): WbProduct[] {
       subjectName: subject.name,
       vendorCode: `demo-${seller.index}-${String(i + 1).padStart(3, '0')}`,
       brand: 'Пример',
-      title: `${adjective} ${subject.name.toLowerCase()} Пример ${i + 1}`,
+      title: `${adjective[subject.gender]} ${subject.item} Пример ${i + 1}`,
       description: 'Вымышленный товар для демонстрации SellerPulse.',
       price: Math.round(int(r, subject.price[0], subject.price[1]) / 10) * 10,
       sizes,

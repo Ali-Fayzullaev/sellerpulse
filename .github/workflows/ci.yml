@@ -51,9 +51,9 @@ jobs:
       - run: pnpm build
 
   compose:
-    name: docker compose smoke test
+    name: docker compose smoke test and browser tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - name: Create .env for CI
@@ -70,6 +70,27 @@ jobs:
           curl -fsS http://localhost:4020/health
           curl -fsS -o /dev/null http://localhost:3100
           docker compose logs worker | grep "worker is up, redis ok"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @sellerpulse/web exec playwright install --with-deps chromium
+      - name: Browser tests (390 and 1440 px, light and dark)
+        run: pnpm --filter @sellerpulse/web test:e2e
+        env:
+          CI: '1'
+      - name: Screenshots and report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright
+          path: |
+            apps/web/test-results/
+            apps/web/playwright-report/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Logs on failure
         if: failure()
         run: docker compose logs

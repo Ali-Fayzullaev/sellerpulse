@@ -48,7 +48,8 @@ beforeAll(async () => {
   process.env['WB_CONTENT_API_URL'] = `${mockUrl}/content-api`;
   process.env['WB_ANALYTICS_API_URL'] = `${mockUrl}/seller-analytics-api`;
   process.env['WB_FEEDBACKS_API_URL'] = `${mockUrl}/feedbacks-api`;
-  process.env['MARKETPLACE_TIMEOUT_MS'] = '300';
+  // Long enough for a loaded CI machine, shorter than the slow-mode delay below.
+  process.env['MARKETPLACE_TIMEOUT_MS'] = '1500';
 
   for (const stream of [process.stdout, process.stderr]) {
     const original = stream.write.bind(stream);
@@ -159,7 +160,7 @@ describe('connect a WB shop', () => {
     expect(limited.body.code).toBe('MARKETPLACE_RATE_LIMITED');
     expect(limited.body.retryAfterSec).toBe(1);
 
-    await setMockState({ mode: 'slow', slowMs: 1000 });
+    await setMockState({ mode: 'slow', slowMs: 4000 });
     await connect(auth, { marketplace: 'WB', apiKey: WB_KEY }).expect(503);
     expect(await ctx.prisma.shop.count()).toBe(0);
   });
