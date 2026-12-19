@@ -23,6 +23,19 @@ export type ConnectShopInput = z.infer<typeof connectShopSchema>;
 
 export const shopStatusSchema = z.enum(['ACTIVE', 'INVALID_KEY']);
 
+export const syncEntitySchema = z.enum(['PRODUCTS', 'STOCKS', 'ORDERS', 'REVIEWS']);
+export const syncStatusSchema = z.enum(['IDLE', 'RUNNING', 'OK', 'ERROR']);
+
+/** Last sync of one kind of data, shown next to the shop. */
+export const shopSyncSchema = z.object({
+  entity: syncEntitySchema,
+  status: syncStatusSchema,
+  lastSuccessAt: z.string().nullable(),
+  lastError: z.string().nullable(),
+  nextRunAt: z.string(),
+});
+export type ShopSync = z.infer<typeof shopSyncSchema>;
+
 /** What the API returns about a shop. Never contains the key. */
 export const shopResponseSchema = z.object({
   id: z.uuid(),
@@ -31,5 +44,6 @@ export const shopResponseSchema = z.object({
   status: shopStatusSchema,
   scopes: z.array(z.string()),
   createdAt: z.string(),
+  sync: z.array(shopSyncSchema),
 });
 export type ShopResponse = z.infer<typeof shopResponseSchema>;

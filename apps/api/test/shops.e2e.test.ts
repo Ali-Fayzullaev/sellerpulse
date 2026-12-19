@@ -103,6 +103,7 @@ describe('connect a WB shop', () => {
       status: 'ACTIVE',
       scopes: ['content', 'analytics', 'feedbacks'],
       createdAt: expect.any(String),
+      sync: [],
     });
     expect(JSON.stringify(res.body)).not.toContain(WB_KEY);
 
@@ -245,6 +246,48 @@ describe('disconnect', () => {
     expect(await ctx.prisma.shop.count()).toBe(0);
     await ctx.http.get(`/shops/${shop.id}`).set(auth).expect(404);
     await connect(auth, { marketplace: 'WB', apiKey: WB_KEY }).expect(201);
+  });
+});
+
+describe('sync status', () => {
+  it('shows the last sync of each data kind without internal fields', async () => {
+    const auth = await seller();
+    const shop = (await connect(auth, { marketplace: 'WB', apiKey: WB_KEY }).expect(201)).body;
+    await ctx.prisma.syncState.createMany({
+      data: [
+        {
+          shopId: shop.id,
+          entity: 'ORDERS',
+          status: 'OK',
+          lastSuccessAt: new Date(),
+          cursor: { since: 'x' },
+        },
+        {
+          shopId: shop.id,
+          entity: 'REVIEWS',
+          status: 'ERROR',
+          lastError: 'Маркетплейс не отвечает, повторим позже',
+        },
+      ],
+    });
+    const res = await ctx.http.get(`/shops/${shop.id}`).set(auth).expect(200);
+    expect(res.body.sync).toEqual([
+      {
+        entity: 'ORDERS',
+        status: 'OK',
+        lastSuccessAt: expect.any(String),
+        lastError: null,
+        nextRunAt: expect.any(String),
+      },
+      {
+        entity: 'REVIEWS',
+        status: 'ERROR',
+        lastSuccessAt: null,
+        lastError: 'Маркетплейс не отвечает, повторим позже',
+        nextRunAt: expect.any(String),
+      },
+    ]);
+    expect(JSON.stringify(res.body)).not.toContain('cursor');
   });
 });
 

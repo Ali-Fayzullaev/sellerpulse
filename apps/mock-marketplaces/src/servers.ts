@@ -9,3 +9,4 @@ export function buildOzonServer(): FastifyInstance {
   app.get('/health', async () => healthResponse('mock-ozon'));
   return app;
 }
+export * as wbData from './wb/data.js';

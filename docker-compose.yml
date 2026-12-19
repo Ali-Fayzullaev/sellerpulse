@@ -112,6 +112,8 @@ services:
     environment:
       DATABASE_URL: *db-url
       REDIS_URL: redis://redis:6379
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?set ENCRYPTION_KEY in .env (32 bytes, base64)}
+      SYNC_TICK_MS: ${SYNC_TICK_MS:-30000}
       WB_CONTENT_API_URL: http://mock:4010/content-api
       WB_ANALYTICS_API_URL: http://mock:4010/seller-analytics-api
       WB_FEEDBACKS_API_URL: http://mock:4010/feedbacks-api

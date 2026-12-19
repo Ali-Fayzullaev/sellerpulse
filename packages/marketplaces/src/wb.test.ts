@@ -91,3 +91,37 @@ describe('WbClient', () => {
     expect(error.kind).toBe('unavailable');
   });
 });
+
+describe('WbClient data methods', () => {
+  const client = () => new WbClient({ urls, apiKey: 'wb-demo-key-1' });
+
+  it('pages cards with the cursor', async () => {
+    const first = await client().cardsList({}, 10);
+    expect(first.cards).toHaveLength(10);
+    const second = await client().cardsList(first.cursor, 10);
+    expect(second.cards[0]!.nmID).not.toBe(first.cards[0]!.nmID);
+  });
+
+  it('reads stocks and returns [] past the end (204)', async () => {
+    expect((await client().stocks(0, 1000)).length).toBeGreaterThan(0);
+    expect(await client().stocks(1_000_000, 10)).toEqual([]);
+  });
+
+  it('reads the order feed with a snapshot', async () => {
+    const start = new Date(Date.now() - 2 * 24 * 3600_000).toISOString();
+    const page = await client().orderFeed({ start, offset: 0, limit: 5 });
+    expect(page.orders.length).toBeLessThanOrEqual(5);
+    const next = await client().orderFeed({
+      start,
+      snapshotTime: page.snapshotTime,
+      offset: 5,
+      limit: 5,
+    });
+    expect(next.snapshotTime).toBe(page.snapshotTime);
+  });
+
+  it('reads feedbacks', async () => {
+    const page = await client().feedbacks({ isAnswered: false, take: 10, skip: 0 });
+    expect(page.feedbacks.every((f) => f.answer === null)).toBe(true);
+  });
+});

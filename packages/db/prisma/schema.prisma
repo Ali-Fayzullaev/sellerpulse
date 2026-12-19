@@ -89,8 +89,141 @@ model Shop {
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products   Product[]
+  stocks     Stock[]
+  orders     Order[]
+  reviews    Review[]
+  syncStates SyncState[]
 
   @@unique([userId, marketplace, keyFingerprint])
   @@index([userId])
+}
+
+/// A product card. externalId: WB nmID.
+model Product {
+  id              String   @id @default(uuid()) @db.Uuid
+  shopId          String   @db.Uuid
+  externalId      String
+  article         String
+  title           String
+  brand           String
+  subjectName     String
+  imageUrl        String?
+  /// When the marketplace last changed the card.
+  sourceUpdatedAt DateTime
+  syncedAt        DateTime @default(now()) @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, externalId])
+}
+
+/// Stock of one size on one warehouse. Replaced fully on every stock sync.
+model Stock {
+  id                String   @id @default(uuid()) @db.Uuid
+  shopId            String   @db.Uuid
+  productExternalId String
+  sizeExternalId    String
+  warehouseId       String
+  warehouseName     String
+  quantity          Int
+  inWayToClient     Int
+  inWayFromClient   Int
+  syncedAt          DateTime @default(now())
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, sizeExternalId, warehouseId])
+  @@index([shopId, productExternalId])
+}
+
+enum OrderStatus {
+  CREATED
+  BUYOUT
+  CANCEL
+  RETURN
+  RETURN_DEFECTIVE
+}
+
+/// One order line. The unique (shopId, externalId) key makes re-sync an update, never a duplicate.
+/// externalId: WB srid.
+model Order {
+  id                String      @id @default(uuid()) @db.Uuid
+  shopId            String      @db.Uuid
+  externalId        String
+  productExternalId String
+  sizeExternalId    String?
+  status            OrderStatus
+  cancelType        String?
+  price             Decimal     @db.Decimal(12, 2)
+  currency          String      @default("RUB")
+  orderedAt         DateTime
+  statusChangedAt   DateTime
+  warehouseName     String?
+  destinationCity   String?
+  isB2b             Boolean     @default(false)
+  syncedAt          DateTime    @default(now()) @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, externalId])
+  @@index([shopId, orderedAt])
+  @@index([shopId, statusChangedAt])
+}
+
+model Review {
+  id                String   @id @default(uuid()) @db.Uuid
+  shopId            String   @db.Uuid
+  externalId        String
+  productExternalId String
+  productName       String
+  rating            Int
+  text              String
+  pros              String
+  cons              String
+  authorName        String
+  answered          Boolean
+  answerText        String?
+  publishedAt       DateTime
+  syncedAt          DateTime @default(now()) @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@unique([shopId, externalId])
+  @@index([shopId, publishedAt])
+}
+
+enum SyncEntity {
+  PRODUCTS
+  STOCKS
+  ORDERS
+  REVIEWS
+}
+
+enum SyncStatus {
+  IDLE
+  RUNNING
+  OK
+  ERROR
+}
+
+/// Progress of one kind of data for one shop. The cursor is saved after every page,
+/// so an interrupted sync continues where it stopped.
+model SyncState {
+  shopId        String     @db.Uuid
+  entity        SyncEntity
+  status        SyncStatus @default(IDLE)
+  cursor        Json?
+  lastStartedAt DateTime?
+  lastSuccessAt DateTime?
+  lastError     String?
+  lastErrorAt   DateTime?
+  nextRunAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+
+  @@id([shopId, entity])
+  @@index([nextRunAt])
 }

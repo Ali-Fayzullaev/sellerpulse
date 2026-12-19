@@ -29,12 +29,24 @@ const PUBLIC_SHOP = {
   status: true,
   scopes: true,
   createdAt: true,
+  syncStates: {
+    select: { entity: true, status: true, lastSuccessAt: true, lastError: true, nextRunAt: true },
+    orderBy: { entity: 'asc' },
+  },
 } as const;
 
 type PublicShop = Prisma.ShopGetPayload<{ select: typeof PUBLIC_SHOP }>;
 
-function toResponse(shop: PublicShop): ShopResponse {
-  return { ...shop, createdAt: shop.createdAt.toISOString() };
+function toResponse({ syncStates, ...shop }: PublicShop): ShopResponse {
+  return {
+    ...shop,
+    createdAt: shop.createdAt.toISOString(),
+    sync: syncStates.map((s) => ({
+      ...s,
+      lastSuccessAt: s.lastSuccessAt?.toISOString() ?? null,
+      nextRunAt: s.nextRunAt.toISOString(),
+    })),
+  };
 }
 
 function marketplaceFailure(error: unknown): never {
