@@ -50,11 +50,13 @@ services:
     environment:
       MOCK_WB_PORT: 4010
       MOCK_OZON_PORT: 4020
+      MOCK_TELEGRAM_PORT: 4030
       MOCK_MODE: ${MOCK_MODE:-normal}
       MOCK_RATE_LIMITS: ${MOCK_RATE_LIMITS:-on}
     ports:
       - '127.0.0.1:${MOCK_WB_PORT:-4010}:4010'
       - '127.0.0.1:${MOCK_OZON_PORT:-4020}:4020'
+      - '127.0.0.1:${MOCK_TELEGRAM_PORT:-4030}:4030' # fake bot API and the test chat page
     healthcheck:
       test:
         - CMD
@@ -90,6 +92,8 @@ services:
       WB_CONTENT_API_URL: ${WB_CONTENT_API_URL:-http://mock:4010/content-api}
       WB_ANALYTICS_API_URL: ${WB_ANALYTICS_API_URL:-http://mock:4010/seller-analytics-api}
       WB_FEEDBACKS_API_URL: ${WB_FEEDBACKS_API_URL:-http://mock:4010/feedbacks-api}
+      # Real bot: https://t.me/<bot_username>. Demo: the mock chat page.
+      TELEGRAM_LINK_BASE: ${TELEGRAM_LINK_BASE:-http://localhost:4030/chat}
     ports:
       - '127.0.0.1:${API_HOST_PORT:-3101}:3001'
     depends_on:
@@ -118,6 +122,9 @@ services:
       WB_CONTENT_API_URL: http://mock:4010/content-api
       WB_ANALYTICS_API_URL: http://mock:4010/seller-analytics-api
       WB_FEEDBACKS_API_URL: http://mock:4010/feedbacks-api
+      TELEGRAM_API_URL: ${TELEGRAM_API_URL:-http://mock:4030}
+      # Empty in .env: the mock bot token (not a secret, the mock accepts only it).
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-123456:mock-bot-token}
       WB_COMMON_API_URL: http://mock:4010/common-api
       OZON_API_URL: http://mock:4020
     depends_on:

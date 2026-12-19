@@ -4,6 +4,9 @@ import { mockModeSchema } from './common/control.js';
 const envSchema = z.object({
   MOCK_WB_PORT: z.coerce.number().int().positive().default(4010),
   MOCK_OZON_PORT: z.coerce.number().int().positive().default(4020),
+  MOCK_TELEGRAM_PORT: z.coerce.number().int().positive().default(4030),
+  /** Not a secret: the token of the fake bot that only this mock accepts. */
+  MOCK_TELEGRAM_TOKEN: z.string().min(1).default('123456:mock-bot-token'),
   /** Start mode; can be changed at runtime with POST /__mock/state. */
   MOCK_MODE: mockModeSchema.default('normal'),
   MOCK_RATE_LIMITS: z

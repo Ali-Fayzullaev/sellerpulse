@@ -7,7 +7,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
-import { EmailTokenType, type PrismaClient } from '@sellerpulse/db';
+import { EmailTokenType, type Prisma, type PrismaClient } from '@sellerpulse/db';
 import type {
   EmailOnlyInput,
   LoginInput,
@@ -186,66 +186,73 @@ export class AuthService {
     if (!refreshToken) throw invalidRefresh();
     const stored = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: sha256(refreshToken) },
+      select: { id: true, userId: true, familyId: true },
     });
     if (!stored) throw invalidRefresh();
 
-    if (stored.revokedAt) {
-      if (await this.retireLostReplacement(stored)) return this.rotate(stored);
+    const tokens = await this.prisma.$transaction((tx) => this.rotate(tx, stored.id));
+    if (tokens === 'expired') throw invalidRefresh();
+    if (tokens === 'reuse') {
       await this.revokeFamily(stored.familyId);
       this.logger.warn(`refresh token reuse detected, family revoked (user ${stored.userId})`);
       throw invalidRefresh();
     }
-    if (stored.expiresAt <= new Date()) throw invalidRefresh();
-
-    // Conditional update: if two requests race with the same token, only one wins.
-    const claimed = await this.prisma.refreshToken.updateMany({
-      where: { id: stored.id, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    if (claimed.count !== 1) {
-      await this.revokeFamily(stored.familyId);
-      throw invalidRefresh();
-    }
-    return this.rotate(stored);
+    return tokens;
   }
 
   /**
-   * A rotated token came back. Usually that is theft, but there is one innocent case:
-   * the browser sent the refresh, the server rotated, and the answer with the new cookie
-   * was lost (page reload, closed tab, bad network). Then the replacement was never used.
+   * Rotation in one transaction, with the token row locked (FOR UPDATE).
    *
-   * Within a short grace period, if the replacement is still unused, retire it and let
-   * the old token rotate once more. A replacement that was already used means two
-   * parties hold the family: that is reuse, and the caller revokes the family.
+   * Two requests with the same token (a page reload aborts a refresh in the browser,
+   * but the server still finishes it, while the new page already sends the same
+   * cookie) are handled one after the other: the second one sees a rotated token.
+   *
+   * A rotated token that comes back is usually theft. One innocent case: the answer
+   * with the new cookie never reached the browser, so the replacement was never used.
+   * Within a short grace period, if the replacement is unused, it is retired and the
+   * old token rotates once more. A used replacement means two parties hold the
+   * family: that is reuse.
    */
-  private async retireLostReplacement(stored: {
-    revokedAt: Date | null;
-    replacedById: string | null;
-    expiresAt: Date;
-  }): Promise<boolean> {
-    if (!stored.revokedAt || !stored.replacedById) return false; // logout: never revived
-    if (stored.expiresAt <= new Date()) return false;
-    if (Date.now() - stored.revokedAt.getTime() > REFRESH_GRACE_SEC * 1000) return false;
-    const retired = await this.prisma.refreshToken.updateMany({
-      where: { id: stored.replacedById, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
-    return retired.count === 1;
-  }
+  private async rotate(
+    tx: Prisma.TransactionClient,
+    tokenId: string,
+  ): Promise<IssuedTokens | 'reuse' | 'expired'> {
+    const [row] = await tx.$queryRaw<
+      {
+        id: string;
+        userId: string;
+        familyId: string;
+        expiresAt: Date;
+        revokedAt: Date | null;
+        replacedById: string | null;
+      }[]
+    >`
+      SELECT "id", "userId", "familyId", "expiresAt", "revokedAt", "replacedById"
+      FROM "RefreshToken" WHERE "id" = ${tokenId}::uuid
+      FOR UPDATE`;
+    if (!row) return 'expired';
+    const now = new Date();
+    if (row.expiresAt <= now) return 'expired';
 
-  private async rotate(stored: {
-    id: string;
-    userId: string;
-    familyId: string;
-  }): Promise<IssuedTokens> {
-    const tokens = await this.issueTokens(stored.userId, stored.familyId);
-    const next = await this.prisma.refreshToken.findUniqueOrThrow({
-      where: { tokenHash: sha256(tokens.refreshToken) },
-      select: { id: true },
-    });
-    await this.prisma.refreshToken.update({
-      where: { id: stored.id },
-      data: { replacedById: next.id },
+    if (row.revokedAt) {
+      // Logout and password reset revoke without a replacement: never revived.
+      const inGrace =
+        row.replacedById !== null &&
+        now.getTime() - row.revokedAt.getTime() <= REFRESH_GRACE_SEC * 1000;
+      if (!inGrace) return 'reuse';
+      const retired = await tx.refreshToken.updateMany({
+        where: { id: row.replacedById!, revokedAt: null },
+        data: { revokedAt: now },
+      });
+      if (retired.count !== 1) return 'reuse';
+    } else {
+      await tx.refreshToken.update({ where: { id: row.id }, data: { revokedAt: now } });
+    }
+
+    const tokens = await this.issueTokens(row.userId, row.familyId, tx);
+    await tx.refreshToken.update({
+      where: { id: row.id },
+      data: { replacedById: tokens.refreshTokenId },
     });
     return tokens;
   }
@@ -303,19 +310,25 @@ export class AuthService {
     ]);
   }
 
-  private async issueTokens(userId: string, familyId: string): Promise<IssuedTokens> {
+  private async issueTokens(
+    userId: string,
+    familyId: string,
+    db: Prisma.TransactionClient = this.prisma,
+  ): Promise<IssuedTokens & { refreshTokenId: string }> {
     const refreshToken = randomToken();
     const refreshExpiresAt = new Date(
       Date.now() + this.config.REFRESH_TOKEN_TTL_DAYS * 24 * HOUR * 1000,
     );
-    await this.prisma.refreshToken.create({
+    const row = await db.refreshToken.create({
       data: { userId, familyId, tokenHash: sha256(refreshToken), expiresAt: refreshExpiresAt },
+      select: { id: true },
     });
     return {
       accessToken: await this.accessTokens.sign(userId),
       expiresIn: this.accessTokens.ttlSec,
       refreshToken,
       refreshExpiresAt,
+      refreshTokenId: row.id,
     };
   }
 

@@ -1,4 +1,5 @@
 import { SignJWT } from 'jose';
+import { sha256 } from '../src/auth/crypto.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { EMAIL_SEND_LIMIT, LOGIN_LIMITS, REFRESH_GRACE_SEC } from '../src/auth/auth.service.js';
 import {
@@ -293,6 +294,25 @@ describe('refresh token rotation', () => {
     await ctx.http.post('/auth/refresh').set('Cookie', current).expect(200);
     // The lost token was retired and cannot be used.
     await ctx.http.post('/auth/refresh').set('Cookie', lost).expect(401);
+  });
+
+  it('two refreshes with the same cookie at once (reload during a refresh) keep the session', async () => {
+    await registerVerified(ctx, EMAIL);
+    const { cookie } = await login(ctx, EMAIL);
+    const [a, b] = await Promise.all([
+      ctx.http.post('/auth/refresh').set('Cookie', cookie),
+      ctx.http.post('/auth/refresh').set('Cookie', cookie),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    // The two were serialized: the later one retired the earlier one's token.
+    // Exactly one new cookie stays live, and it works (the browser keeps the last answer).
+    const fresh = [cookiePair(refreshCookie(a)), cookiePair(refreshCookie(b))];
+    const live = await ctx.prisma.refreshToken.findMany({ where: { revokedAt: null } });
+    expect(live).toHaveLength(1);
+    const kept = fresh.find((c) => sha256(c.split('=')[1]!) === live[0]!.tokenHash);
+    expect(kept).toBeDefined();
+    await ctx.http.post('/auth/refresh').set('Cookie', kept!).expect(200);
+    expect(JSON.stringify(a.body)).not.toContain('refreshTokenId');
   });
 
   it('after the grace period an old token is treated as stolen', async () => {

@@ -10,6 +10,7 @@ const NAV = [
   { href: '/dashboard', label: 'Панель' },
   { href: '/orders', label: 'Заказы' },
   { href: '/shops', label: 'Магазины' },
+  { href: '/settings', label: 'Настройки' },
 ];
 
 export default function AppLayout({ children }: { children: ReactNode }) {

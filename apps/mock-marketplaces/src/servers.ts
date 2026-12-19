@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { healthResponse } from '@sellerpulse/shared';
 
+export { buildTelegramServer, type TelegramMockMode } from './telegram/server.js';
 export { buildWbServer } from './wb/server.js';
 
 // Ozon methods are added once their documentation pages are checked (docs/ozon/).

@@ -9,17 +9,24 @@ datasource db {
 }
 
 model User {
-  id              String    @id @default(uuid()) @db.Uuid
-  email           String    @unique
-  passwordHash    String
-  emailVerifiedAt DateTime?
-  timezone        String    @default("Europe/Moscow")
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  id               String    @id @default(uuid()) @db.Uuid
+  email            String    @unique
+  passwordHash     String
+  emailVerifiedAt  DateTime?
+  timezone         String    @default("Europe/Moscow")
+  /// Which Telegram notifications the user wants.
+  notifyNewOrders  Boolean   @default(true)
+  notifyLowStock   Boolean   @default(true)
+  notifyBadReviews Boolean   @default(true)
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
-  emailTokens   EmailToken[]
-  refreshTokens RefreshToken[]
-  shops         Shop[]
+  emailTokens    EmailToken[]
+  refreshTokens  RefreshToken[]
+  shops          Shop[]
+  telegram       TelegramLink?
+  telegramTokens TelegramLinkToken[]
+  notifications  Notification[]
 }
 
 enum EmailTokenType {
@@ -102,8 +109,8 @@ model Shop {
 
 /// A product card. externalId: WB nmID.
 model Product {
-  id              String   @id @default(uuid()) @db.Uuid
-  shopId          String   @db.Uuid
+  id              String    @id @default(uuid()) @db.Uuid
+  shopId          String    @db.Uuid
   externalId      String
   article         String
   title           String
@@ -112,7 +119,10 @@ model Product {
   imageUrl        String?
   /// When the marketplace last changed the card.
   sourceUpdatedAt DateTime
-  syncedAt        DateTime @default(now()) @updatedAt
+  /// Set when total stock fell to the low-stock threshold; cleared when it rose again.
+  /// One low-stock notification per such episode.
+  lowStockSince   DateTime?
+  syncedAt        DateTime  @default(now()) @updatedAt
 
   shop Shop @relation(fields: [shopId], references: [id], onDelete: Cascade)
 
@@ -226,4 +236,70 @@ model SyncState {
 
   @@id([shopId, entity])
   @@index([nextRunAt])
+}
+
+/// The Telegram chat that gets a user's notifications.
+model TelegramLink {
+  userId    String   @id @db.Uuid
+  /// Telegram chat ids fit in 52 bits: bigint, never a 32-bit int.
+  chatId    BigInt
+  username  String?
+  firstName String?
+  linkedAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([chatId])
+}
+
+/// One-time token in the deep link https://t.me/<bot>?start=<token>. Only the hash is stored.
+model TelegramLinkToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum NotificationKind {
+  NEW_ORDER
+  LOW_STOCK
+  BAD_REVIEW
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  /// Not sent on purpose: the kind was turned off or the chat was unlinked.
+  SKIPPED
+  FAILED
+}
+
+/// Outbox: events are written here first and sent later by the worker.
+/// dedupeKey makes "the same event twice" impossible, e.g. "order:<order id>".
+model Notification {
+  id          String             @id @default(uuid()) @db.Uuid
+  userId      String             @db.Uuid
+  kind        NotificationKind
+  dedupeKey   String             @unique
+  payload     Json
+  status      NotificationStatus @default(PENDING)
+  /// Quiet hours move this to 08:00 in the user's timezone.
+  sendAfter   DateTime
+  /// Lease: a worker that took the row owns it until then. A crashed worker's rows come back.
+  lockedUntil DateTime?
+  attempts    Int                @default(0)
+  lastError   String?
+  sentAt      DateTime?
+  createdAt   DateTime           @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, sendAfter])
+  @@index([userId, createdAt])
 }

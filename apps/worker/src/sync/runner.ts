@@ -39,6 +39,8 @@ export interface SyncRunnerOptions {
   timeoutMs: number;
   intervalsMin: Record<SyncEntity, number>;
   orderFeedPage: number;
+  /** Called after a successful sync, e.g. to find events for notifications. */
+  onSynced?: (shopId: string, entity: SyncEntity) => Promise<unknown>;
 }
 
 const SYNC_FN = {
@@ -53,6 +55,18 @@ export class SyncRunner {
   private readonly logger = new Logger(SyncRunner.name);
 
   constructor(private readonly o: SyncRunnerOptions) {}
+
+  /** The data is saved already: a failure here is logged and does not fail the sync. */
+  private async afterSync(shopId: string, entity: SyncEntity): Promise<void> {
+    if (!this.o.onSynced) return;
+    try {
+      await this.o.onSynced(shopId, entity);
+    } catch (error) {
+      this.logger.error(
+        `after-sync ${entity} ${shopId}: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+    }
+  }
 
   async run(shopId: string, entity: SyncEntity): Promise<RunResult> {
     const { prisma, clock } = this.o;
@@ -127,6 +141,7 @@ export class SyncRunner {
         where,
         data: { status: 'OK', lastSuccessAt: now(), lastError: null, nextRunAt: nextRunAt() },
       });
+      await this.afterSync(shopId, entity);
       return { kind: 'done' };
     } catch (error) {
       if (error instanceof SyncDelay) {

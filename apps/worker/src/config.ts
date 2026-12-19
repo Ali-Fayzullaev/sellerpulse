@@ -23,6 +23,13 @@ const envSchema = z.object({
   SYNC_INTERVAL_ORDERS_MIN: minutes(5),
   SYNC_INTERVAL_REVIEWS_MIN: minutes(15),
   WB_ORDER_FEED_PAGE: z.coerce.number().int().min(1).max(10_000).default(1000),
+  /** Bot API base. The mock for development; https://api.telegram.org for a real bot. */
+  TELEGRAM_API_URL: z.url().default('http://localhost:4030'),
+  /** Secret from BotFather. Empty: the bot is off (events are still recorded). */
+  TELEGRAM_BOT_TOKEN: z.string().default(''),
+  /** polling for development; webhook is added at deploy. */
+  TELEGRAM_MODE: z.enum(['polling', 'off']).default('polling'),
+  NOTIFY_TICK_MS: z.coerce.number().int().positive().default(10_000),
 });
 
 export type WorkerConfig = z.infer<typeof envSchema>;

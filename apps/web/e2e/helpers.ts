@@ -72,3 +72,23 @@ export async function waitForOrders(page: Page): Promise<void> {
     await expect(page.locator('table tbody tr').first()).toBeAttached({ timeout: 2_000 });
   }).toPass({ timeout: 100_000, intervals: [5_000] });
 }
+
+/**
+ * Removes the user's shops through the API. Shops with the same demo key share WB rate
+ * limits, so leftovers from earlier runs would slow the next run's first sync.
+ */
+export async function removeShops(email: string): Promise<void> {
+  const login = await fetch(`${API_URL}/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email, password: PASSWORD }),
+  });
+  const { accessToken } = (await login.json()) as { accessToken: string };
+  const auth = { authorization: `Bearer ${accessToken}` };
+  const shops = (await (await fetch(`${API_URL}/shops`, { headers: auth })).json()) as {
+    id: string;
+  }[];
+  for (const shop of shops) {
+    await fetch(`${API_URL}/shops/${shop.id}`, { method: 'DELETE', headers: auth });
+  }
+}

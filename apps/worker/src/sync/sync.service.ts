@@ -2,15 +2,17 @@ import {
   Inject,
   Injectable,
   Logger,
+  type BeforeApplicationShutdown,
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { SecretBox } from '@sellerpulse/crypto';
-import { createPrismaClient, type PrismaClient } from '@sellerpulse/db';
+import type { PrismaClient } from '@sellerpulse/db';
 import type { Queue, Worker } from 'bullmq';
 import type { Redis } from 'ioredis';
 import { loadConfig, type WorkerConfig } from '../config.js';
-import { REDIS } from '../redis.js';
+import { detectEvents } from '../notify/detector.js';
+import { PRISMA, REDIS } from '../redis.js';
 import { systemClock } from './clock.js';
 import { createSyncQueue, createSyncWorker, enqueueSync, type SyncJobData } from './queue.js';
 import { RateLimiter } from './rate-limiter.js';
@@ -19,15 +21,19 @@ import { findDueSyncs } from './scheduler.js';
 
 /** Wires the scheduler tick, the queue and the runner together. */
 @Injectable()
-export class SyncService implements OnApplicationBootstrap, OnApplicationShutdown {
+export class SyncService
+  implements OnApplicationBootstrap, BeforeApplicationShutdown, OnApplicationShutdown
+{
   private readonly logger = new Logger(SyncService.name);
   private readonly config: WorkerConfig = loadConfig();
-  private readonly prisma: PrismaClient = createPrismaClient(this.config.DATABASE_URL);
   private queue?: Queue<SyncJobData>;
   private worker?: Worker<SyncJobData>;
   private timer?: NodeJS.Timeout;
 
-  constructor(@Inject(REDIS) private readonly redis: Redis) {}
+  constructor(
+    @Inject(REDIS) private readonly redis: Redis,
+    @Inject(PRISMA) private readonly prisma: PrismaClient,
+  ) {}
 
   onApplicationBootstrap(): void {
     const c = this.config;
@@ -50,6 +56,7 @@ export class SyncService implements OnApplicationBootstrap, OnApplicationShutdow
         REVIEWS: c.SYNC_INTERVAL_REVIEWS_MIN,
       },
       orderFeedPage: c.WB_ORDER_FEED_PAGE,
+      onSynced: (shopId, entity) => detectEvents(this.prisma, systemClock, shopId, entity),
     });
     this.queue = createSyncQueue(this.redis);
     this.worker = createSyncWorker(
@@ -74,10 +81,14 @@ export class SyncService implements OnApplicationBootstrap, OnApplicationShutdow
     }
   }
 
-  async onApplicationShutdown(): Promise<void> {
+  /** First stop taking work (all services), then close connections. */
+  async beforeApplicationShutdown(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     await this.worker?.close();
     await this.queue?.close();
+  }
+
+  async onApplicationShutdown(): Promise<void> {
     await this.prisma.$disconnect();
     // Last: the queue and worker above use this connection.
     await this.redis.quit();

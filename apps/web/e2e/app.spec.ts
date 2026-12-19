@@ -6,6 +6,7 @@ import {
   loginUi,
   newEmail,
   PASSWORD,
+  removeShops,
   waitForOrders,
 } from './helpers';
 
@@ -84,6 +85,7 @@ test('connect a shop, see data, filter orders, stay logged in after reload, log 
   await page.getByRole('button', { name: 'Показать таблицей' }).click();
   await expect(page.locator('table tbody tr')).toHaveCount(30);
 
+  await removeShops(email);
   await page.getByRole('button', { name: 'Выйти' }).first().click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto('/dashboard');
@@ -92,6 +94,10 @@ test('connect a shop, see data, filter orders, stay logged in after reload, log 
 
 test.describe('layout at 390 and 1440 px, light and dark', () => {
   let email: string;
+
+  test.afterAll(async () => {
+    if (email) await removeShops(email);
+  });
 
   test.beforeAll(async ({ browser }) => {
     email = await createVerifiedUser('layout');
@@ -116,7 +122,7 @@ test.describe('layout at 390 and 1440 px, light and dark', () => {
         const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'));
         expect(dark).toBe(scheme === 'dark');
 
-        for (const path of ['/dashboard', '/orders', '/shops']) {
+        for (const path of ['/dashboard', '/orders', '/shops', '/settings']) {
           await page.goto(path);
           await expect(page.getByText('Загрузка…')).toBeHidden();
           await page.waitForLoadState('networkidle');

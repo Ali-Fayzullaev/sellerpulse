@@ -25,6 +25,11 @@ const envSchema = z.object({
   WB_ANALYTICS_API_URL: z.url().default('http://localhost:4010/seller-analytics-api'),
   WB_FEEDBACKS_API_URL: z.url().default('http://localhost:4010/feedbacks-api'),
   MARKETPLACE_TIMEOUT_MS: z.coerce.number().int().positive().default(15_000),
+  /**
+   * Where the one-time link to the bot starts: https://t.me/<bot_username> for a real bot,
+   * the mock chat page for the demo stack.
+   */
+  TELEGRAM_LINK_BASE: z.url().default('http://localhost:4030/chat'),
 });
 
 export type AppConfig = Omit<z.infer<typeof envSchema>, 'COOKIE_SECURE'> & {
