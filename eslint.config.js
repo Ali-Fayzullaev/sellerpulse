@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/.next/**', '**/coverage/**', '**/next-env.d.ts', 'docs/**'],
+    ignores: ['**/generated/**', '**/dist/**', '**/.next/**', '**/coverage/**', '**/next-env.d.ts', 'docs/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
