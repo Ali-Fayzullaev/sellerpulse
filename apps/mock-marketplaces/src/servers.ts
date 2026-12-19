@@ -5,7 +5,7 @@ export { buildWbServer } from './wb/server.js';
 
 // Ozon methods are added once their documentation pages are checked (docs/ozon/).
 export function buildOzonServer(): FastifyInstance {
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, forceCloseConnections: true });
   app.get('/health', async () => healthResponse('mock-ozon'));
   return app;
 }

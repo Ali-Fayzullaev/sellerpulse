@@ -138,7 +138,7 @@ export function buildWbServer(options: WbServerOptions = {}): FastifyInstance {
     ...options.control,
   });
   const buckets = new TokenBuckets(clock);
-  const app = Fastify({ logger: false });
+  const app = Fastify({ logger: false, forceCloseConnections: true });
 
   app.get('/health', async () => healthResponse('mock-wb'));
 
