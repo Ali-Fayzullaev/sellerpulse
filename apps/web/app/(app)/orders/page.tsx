@@ -103,7 +103,7 @@ function Orders() {
     <>
       <PageHeader title="Заказы" />
       <Card className="mb-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.45fr]">
           <label className="flex flex-col gap-1 text-sm">
             Магазин
             <select
@@ -155,8 +155,8 @@ function Orders() {
             />
           </label>
           <form onSubmit={onSearch} className="flex flex-col gap-1 text-sm" role="search">
-            <label htmlFor="order-search">Артикул или id товара</label>
-            <div className="flex gap-2">
+            <label htmlFor="order-search">Артикул или ID товара</label>
+            <div className="flex min-w-0 gap-2">
               <input
                 id="order-search"
                 type="search"
@@ -165,7 +165,7 @@ function Orders() {
                 maxLength={100}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <button type="submit" className={secondaryButtonClass}>
+              <button type="submit" className={`${secondaryButtonClass} shrink-0`}>
                 Найти
               </button>
             </div>
@@ -238,7 +238,7 @@ const productName = (o: OrderItem) => o.title ?? `Товар ${o.productExternal
 /** Wide screens: a table. */
 function OrdersTable({ items, timezone }: { items: OrderItem[]; timezone: string }) {
   return (
-    <div className="hidden overflow-x-auto rounded-lg border border-zinc-200 md:block dark:border-zinc-800">
+    <div className="panel hidden overflow-x-auto md:block">
       <table className="w-full text-sm">
         <thead className="bg-zinc-50 text-left text-zinc-500 dark:bg-zinc-900">
           <tr>
@@ -261,7 +261,7 @@ function OrdersTable({ items, timezone }: { items: OrderItem[]; timezone: string
                 <div className="text-xs text-zinc-500">{o.article ?? o.productExternalId}</div>
               </td>
               <td className="px-4 py-2.5">
-                <div>{o.shopName}</div>
+                <div className="min-w-20">{o.shopName}</div>
                 <div className="text-xs text-zinc-500">{MARKETPLACE_LABELS[o.marketplace]}</div>
               </td>
               <td className="px-4 py-2.5">
@@ -286,7 +286,7 @@ function OrdersCards({ items, timezone }: { items: OrderItem[]; timezone: string
   return (
     <ul className="flex flex-col gap-3 md:hidden">
       {items.map((o) => (
-        <li key={o.id} className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <li key={o.id} className="panel p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="truncate text-sm font-medium">{productName(o)}</div>

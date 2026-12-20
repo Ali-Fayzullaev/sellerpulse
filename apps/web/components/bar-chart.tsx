@@ -18,6 +18,7 @@ interface Props {
   /** Compact format for the Y axis. */
   formatAxis?: (value: number) => string;
   height?: number;
+  variant?: 'bar' | 'alt';
 }
 
 const PAD = { top: 12, right: 8, bottom: 24, left: 52 };
@@ -31,7 +32,14 @@ function barPath(x: number, y: number, w: number, h: number): string {
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
 
-export function BarChart({ data, name, format, formatAxis = format, height = 220 }: Props) {
+export function BarChart({
+  data,
+  name,
+  format,
+  formatAxis = format,
+  height = 220,
+  variant = 'bar',
+}: Props) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [active, setActive] = useState<number | null>(null);
@@ -50,7 +58,7 @@ export function BarChart({ data, name, format, formatAxis = format, height = 220
   const plotW = Math.max(0, width - PAD.left - PAD.right);
   const plotH = height - PAD.top - PAD.bottom;
   const step = data.length ? plotW / data.length : 0;
-  const barW = Math.max(1, step - GAP);
+  const barW = Math.max(1, Math.min(52, step - Math.max(GAP, step * 0.28)));
   const y = (v: number) => PAD.top + plotH - (v / top) * plotH;
   // About one X label per 56px, always including the last day.
   const labelEvery = Math.max(1, Math.ceil(56 / Math.max(step, 1)));
@@ -95,6 +103,7 @@ export function BarChart({ data, name, format, formatAxis = format, height = 220
                 y1={y(t)}
                 y2={y(t)}
                 stroke="var(--chart-grid)"
+                strokeDasharray="4 4"
                 strokeWidth={1}
               />
               <text
@@ -110,7 +119,7 @@ export function BarChart({ data, name, format, formatAxis = format, height = 220
             </g>
           ))}
           {data.map((d, i) => {
-            const x = PAD.left + step * i + GAP / 2;
+            const x = PAD.left + step * i + (step - barW) / 2;
             const showLabel = (data.length - 1 - i) % labelEvery === 0;
             return (
               <g key={d.key} onPointerEnter={() => setActive(i)}>
@@ -124,11 +133,11 @@ export function BarChart({ data, name, format, formatAxis = format, height = 220
                 />
                 <path
                   d={barPath(x, y(d.value), barW, PAD.top + plotH - y(d.value))}
-                  fill={active === i ? 'var(--chart-bar-hover)' : 'var(--chart-bar)'}
+                  fill={`var(--chart-${variant}${active === i ? '-hover' : ''})`}
                 />
                 {showLabel && (
                   <text
-                    x={x + barW / 2}
+                    x={Math.min(x + barW / 2, width - 23)}
                     y={height - 6}
                     textAnchor="middle"
                     fontSize={11}

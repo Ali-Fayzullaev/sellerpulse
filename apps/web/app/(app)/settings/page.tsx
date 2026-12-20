@@ -21,7 +21,7 @@ const KINDS = [
     label: 'Товар заканчивается',
     hint: 'Когда остаток на всех складах 5 шт. и меньше',
   },
-  { key: 'notifyBadReviews', label: 'Плохие отзывы', hint: 'Отзывы с оценкой 1 или 2' },
+  { key: 'notifyBadReviews', label: 'Низкие оценки', hint: 'Отзывы с оценкой 1 или 2' },
 ] as const;
 
 export default function SettingsPage() {
@@ -150,10 +150,13 @@ export default function SettingsPage() {
             <fieldset className="flex flex-col gap-4">
               <legend className="sr-only">Типы уведомлений</legend>
               {KINDS.map((kind) => (
-                <label key={kind.key} className="flex items-start gap-3 text-sm">
+                <label
+                  key={kind.key}
+                  className="flex cursor-pointer flex-row-reverse items-center justify-between gap-3 text-sm"
+                >
                   <input
                     type="checkbox"
-                    className="mt-1 size-4"
+                    className="switch"
                     checked={data[kind.key]}
                     onChange={(e) => void save({ [kind.key]: e.target.checked })}
                   />

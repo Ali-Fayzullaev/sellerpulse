@@ -38,8 +38,8 @@ export default function ShopsPage() {
   return (
     <>
       <PageHeader title="Магазины" />
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_24rem]">
-        <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
+        <div className="flex min-w-0 flex-col gap-4">
           {shops.error && <Notice kind="error">{shops.error}</Notice>}
           {shops.data?.length === 0 && (
             <Card>
@@ -85,7 +85,7 @@ const STATUS_VIEW: Record<SyncStatus, { label: string; className: string }> = {
 function SyncRow({ sync }: { sync: ShopSync }) {
   const view = STATUS_VIEW[sync.status];
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 text-sm">
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3.5 text-sm">
       <span className="font-medium">{ENTITY_LABELS[sync.entity]}</span>
       <span className="flex items-center gap-2 text-xs text-zinc-500">
         {sync.lastSuccessAt && <span>обновлено {formatAgo(sync.lastSuccessAt)}</span>}
@@ -116,14 +116,21 @@ function ShopCard({ shop, onRemoved }: { shop: ShopResponse; onRemoved: () => vo
   return (
     <Card>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold">{shop.name}</h2>
-          <p className="text-sm text-zinc-500">
-            {MARKETPLACE_LABELS[shop.marketplace]}
-            {shop.status === 'INVALID_KEY' && (
-              <span className="ml-2 text-red-700 dark:text-red-300">· ключ больше не работает</span>
-            )}
-          </p>
+        <div className="flex min-w-0 items-center gap-3">
+          <span aria-hidden className="market-icon">
+            {shop.marketplace}
+          </span>
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold">{shop.name}</h2>
+            <p className="text-sm text-zinc-500">
+              {MARKETPLACE_LABELS[shop.marketplace]}
+              {shop.status === 'INVALID_KEY' && (
+                <span className="ml-2 text-red-700 dark:text-red-300">
+                  · ключ больше не работает
+                </span>
+              )}
+            </p>
+          </div>
         </div>
         {!confirming && (
           <button
@@ -230,10 +237,10 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
             onChange={(e) => setApiKey(e.target.value)}
             aria-describedby="key-hint"
           />
-          <span id="key-hint" className="text-zinc-500">
-            Нужны категории «Контент» и «Аналитика», доступ только на чтение. Ключ хранится
-            зашифрованным и больше нигде не показывается.
-            {DEMO_MODE && ' Демо-стенд: подойдёт ключ wb-demo-key-1 или wb-demo-key-2.'}
+          <span id="key-hint" className="mt-1 text-xs leading-relaxed text-zinc-500">
+            {DEMO_MODE
+              ? 'Учебный стенд. Введите wb-demo-key-1 или wb-demo-key-2. Не используйте реальный ключ.'
+              : 'Нужны категории «Контент» и «Аналитика», доступ только на чтение. Ключ хранится зашифрованным и больше нигде не показывается.'}
           </span>
         </label>
         {error && <Notice kind="error">{error}</Notice>}

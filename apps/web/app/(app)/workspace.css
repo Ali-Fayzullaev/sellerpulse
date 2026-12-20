@@ -1,0 +1,240 @@
+.workspace {
+  display: grid;
+  grid-template-columns: 244px minmax(0, 1fr);
+  min-height: 100svh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 44px;
+  padding: 32px 18px 20px;
+  border-right: 1px solid var(--line);
+  background: var(--surface);
+  overflow: auto;
+}
+.sidebar .brand {
+  padding-left: 11px;
+  font-size: 23px;
+}
+.sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sidebar nav a,
+.account button,
+.email {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--secondary);
+  padding: 14px;
+  border-radius: 13px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.sidebar nav a:hover,
+.account button:hover {
+  background: var(--canvas);
+  color: var(--accent);
+}
+.sidebar nav [aria-current='page'] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 800;
+}
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.email {
+  width: 100%;
+  font-size: 13px;
+  padding: 14px 4px;
+  gap: 8px;
+}
+.email span:first-child {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 800;
+  font-size: 16px;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.account button {
+  font-size: 14px;
+  padding: 10px;
+  gap: 8px;
+}
+.workspace main {
+  min-width: 0;
+  max-width: 1560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 32px clamp(24px, 3vw, 56px) 56px;
+}
+.workspace label {
+  min-width: 0;
+  max-width: 100%;
+}
+.workspace form label,
+.workspace .panel label {
+  gap: 7px;
+}
+.workspace table {
+  overflow-wrap: normal;
+}
+.workspace th {
+  white-space: nowrap;
+}
+.workspace td {
+  padding-block: 14px;
+}
+.workspace tbody tr:hover {
+  background: var(--canvas);
+}
+.workspace .metric span,
+.market-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  flex: none;
+}
+.workspace .metric span {
+  background: var(--tint);
+  color: var(--accent);
+}
+.workspace .metric:nth-child(2) span {
+  background: #d4f8f1;
+  color: #08776a;
+}
+.workspace .metric:nth-child(3) span {
+  background: #ffebd9;
+  color: #b85707;
+}
+.market-icon {
+  background: linear-gradient(145deg, #fe39ac, #8c12ee);
+  color: white;
+  font-size: 14px;
+  font-weight: 800;
+}
+.switch {
+  appearance: none;
+  border-radius: 50px;
+  background: var(--muted);
+  height: 24px;
+  width: 42px;
+  flex: none;
+  padding: 3px;
+  cursor: pointer;
+}
+.switch::before {
+  content: '';
+  display: block;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+  transition: transform 0.15s;
+}
+.switch:checked {
+  background: var(--purple);
+}
+.switch:checked::before {
+  transform: translateX(18px);
+}
+@media (max-width: 1023px) {
+  .workspace {
+    display: block;
+  }
+  .workspace main {
+    padding: 24px 4% calc(100px + env(safe-area-inset-bottom));
+  }
+  .sidebar {
+    height: 68px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 4%;
+    gap: 10px;
+    overflow: visible;
+    z-index: 20;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sidebar .brand {
+    padding: 0;
+    font-size: 21px;
+  }
+  .sidebar nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    padding: 6px 1% calc(6px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+  }
+  .sidebar nav a {
+    flex-direction: column;
+    gap: 5px;
+    padding: 9px 0;
+    font-size: clamp(10px, 2.8vw, 13px);
+  }
+  .account {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .email,
+  .account button span {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .metric:first-child {
+    grid-column: span 2;
+  }
+  .workspace .metric span {
+    width: 29px;
+    height: 29px;
+    border-radius: 9px;
+  }
+  .workspace .metric {
+    padding: 14px;
+  }
+  .workspace .period-picker button {
+    padding-inline: 10px;
+  }
+  .workspace .underline {
+    font-size: 13px;
+  }
+  .workspace .select-field {
+    font-size: 14px;
+  }
+  .workspace .panel {
+    border-radius: 16px;
+  }
+  .workspace .btn {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}

@@ -1,48 +1,220 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  ChartNoAxesCombined,
+  Menu,
+  MessageSquareText,
+  Package,
+  Play,
+  Plus,
+  Send,
+  X,
+} from 'lucide-react';
+import { Brand } from '@/components/brand';
 import { useSession } from '@/components/session';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { Parcel } from '@/components/parcel';
+import { Demo, type Example } from '@/components/demo';
+import './home.css';
 
-const primary =
-  'rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300';
-const secondary =
-  'rounded-md border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800';
+const features = [
+  {
+    key: 'sales',
+    icon: ChartNoAxesCombined,
+    title: 'Аналитика продаж',
+    text: 'Выручка, заказы и динамика продаж по дням.',
+  },
+  {
+    key: 'stock',
+    icon: Package,
+    title: 'Контроль остатков',
+    text: 'Узнайте, какие товары пора пополнить на складе.',
+  },
+  {
+    key: 'reviews',
+    icon: MessageSquareText,
+    title: 'Отзывы с ИИ',
+    text: 'Готовьте ответы покупателям с помощью ИИ.',
+  },
+  {
+    key: 'telegram',
+    icon: Send,
+    title: 'Telegram-бот',
+    text: 'Получайте уведомления о важных событиях.',
+  },
+] as const;
+
+const questions = [
+  [
+    'Как начать работу?',
+    'Зарегистрируйтесь, подтвердите почту и войдите в кабинет. В разделе «Магазины» выберите Wildberries и введите тестовый API-ключ. После первой синхронизации на панели появятся данные.',
+  ],
+  [
+    'Нужен ли настоящий магазин?',
+    'Нет. Это учебный проект с вымышленными заказами и отзывами. Используйте демонстрационный ключ, указанный в форме подключения. Не вводите ключ действующего магазина.',
+  ],
+  [
+    'Какие маркетплейсы доступны?',
+    'Сейчас можно подключить тестовые магазины Wildberries. Интеграция с Ozon пока недоступна.',
+  ],
+  [
+    'Может ли ИИ сам опубликовать ответ?',
+    'Нет. ИИ готовит черновик. Вы можете проверить текст, внести правки и скопировать его. На день доступно до 20 черновиков.',
+  ],
+];
 
 export default function HomePage() {
   const { session } = useSession();
+  const signedIn = session.status === 'authenticated';
+  const [example, setExample] = useState<Example>('sales');
+  const [menu, setMenu] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col gap-6 px-6 py-16">
-      <div className="flex items-center justify-between gap-4">
-        <span className="text-lg font-semibold tracking-tight">SellerPulse</span>
-        <ThemeToggle />
-      </div>
-      <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-        Товары, остатки, заказы и продажи из нескольких маркетплейсов в одном месте
-      </h1>
-      <p className="text-zinc-600 dark:text-zinc-400">
-        Подключите магазин по API-ключу: сервис сам загрузит данные, покажет выручку по дням,
-        лидеров продаж и товары, которые заканчиваются.
-      </p>
-      <div className="flex flex-wrap gap-3">
-        {session.status === 'authenticated' ? (
-          <Link href="/dashboard" className={primary}>
-            Открыть панель
-          </Link>
-        ) : (
-          <>
-            <Link href="/login" className={primary}>
-              Войти
-            </Link>
-            <Link href="/register" className={secondary}>
+    <div className="home">
+      <header
+        className="site-header wrap"
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && menu) {
+            setMenu(false);
+            menuButton.current?.focus();
+          }
+        }}
+      >
+        <Brand />
+        <nav
+          id="sections"
+          className={menu ? 'is-open' : ''}
+          aria-label="О сервисе"
+          onClick={() => setMenu(false)}
+        >
+          <a href="#features">Возможности</a>
+          <a href="#demo">Демо</a>
+          <a href="#faq">Вопросы и ответы</a>
+          {!signedIn && (
+            <Link className="mobile-register" href="/register">
               Регистрация
             </Link>
-          </>
-        )}
-      </div>
-      <p className="text-sm text-zinc-500">
-        Учебный проект. Сервис не связан с маркетплейсами и работает на вымышленных данных.
-      </p>
-    </main>
+          )}
+        </nav>
+        <div className="head-actions">
+          <ThemeToggle />
+          {signedIn ? (
+            <Link className="btn ink" href="/dashboard">
+              Панель
+            </Link>
+          ) : (
+            <>
+              <Link href="/login">Войти</Link>
+              <Link className="btn ink" href="/register">
+                Регистрация
+              </Link>
+            </>
+          )}
+          <button
+            ref={menuButton}
+            className="menu-button"
+            aria-label="Меню"
+            aria-controls="sections"
+            aria-expanded={menu}
+            onClick={() => {
+              setMenu(!menu);
+              if (!menu)
+                requestAnimationFrame(() =>
+                  document.querySelector<HTMLElement>('#sections a')?.focus(),
+                );
+            }}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+      <main className="wrap">
+        <section className="hero">
+          <div className="hero-text">
+            <div className="wb-label">
+              <span>WB</span>Для продавцов Wildberries
+            </div>
+            <h1>
+              Все продажи
+              <br />
+              <em>под контролем</em>
+            </h1>
+            <p>
+              Следите за выручкой, заказами и&nbsp;остатками. Отвечайте на отзывы с&nbsp;ИИ
+              и&nbsp;получайте уведомления в&nbsp;Telegram.
+            </p>
+            <div className="hero-actions">
+              <Link className="btn primary" href={signedIn ? '/dashboard' : '/register'}>
+                {signedIn ? 'Открыть панель' : 'Создать аккаунт'} <ArrowRight size={20} />
+              </Link>
+              <a href="#demo" className="btn outline-btn" onClick={() => setExample('sales')}>
+                <Play size={17} fill="currentColor" />
+                Смотреть демо
+              </a>
+            </div>
+          </div>
+          <Parcel />
+        </section>
+        <section className="features" id="features" aria-label="Возможности">
+          {features.map(({ key, icon: Icon, title, text }) => (
+            <a
+              key={key}
+              href="#demo"
+              onClick={() => setExample(key)}
+              className="feature"
+              data-example={key}
+            >
+              <span className="feature-icon">
+                <Icon size={27} />
+              </span>
+              <ArrowUpRight className="feature-arrow" size={21} />
+              <h2>{title}</h2>
+              <p>{text}</p>
+            </a>
+          ))}
+        </section>
+        <section id="demo" className="home-section">
+          <h2>Попробуйте SellerPulse</h2>
+          <p>Интерактивное демо на вымышленных данных</p>
+          <div className="demo-frame">
+            <div className="demo-switch" role="group" aria-label="Примеры">
+              {features.map(({ key, title, icon: Icon }) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={example === key}
+                  onClick={() => setExample(key)}
+                >
+                  <Icon size={19} />
+                  {title}
+                </button>
+              ))}
+            </div>
+            <Demo example={example} />
+          </div>
+        </section>
+        <section id="faq" className="home-section questions">
+          <h2>Вопросы и ответы</h2>
+          {questions.map(([question, answer]) => (
+            <details key={question}>
+              <summary>
+                {question}
+                <Plus size={22} />
+              </summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </section>
+      </main>
+      <footer className="wrap">
+        <Brand />
+        <p>Учебный проект на вымышленных данных. SellerPulse не связан с Wildberries.</p>
+      </footer>
+    </div>
   );
 }

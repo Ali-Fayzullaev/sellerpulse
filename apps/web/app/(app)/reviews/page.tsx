@@ -7,6 +7,7 @@ import type {
   ReviewsResponse,
   ShopResponse,
 } from '@sellerpulse/shared';
+import { Sparkles } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buttonClass, inputClass, Notice } from '@/components/auth-card';
@@ -110,8 +111,8 @@ function Reviews() {
       </PageHeader>
 
       <Notice kind="info">
-        Черновик пишет AI. Ответ никуда не отправляется сам: проверьте текст, скопируйте его и
-        опубликуйте в кабинете маркетплейса.
+        ИИ подготовит черновик. Проверьте текст, скопируйте его и опубликуйте в кабинете
+        маркетплейса.
       </Notice>
 
       <Card className="my-6">
@@ -274,7 +275,7 @@ function ReviewCard({
   }
 
   return (
-    <li className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
+    <li className="panel p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <Stars rating={review.rating} />
         <span className="font-medium">{review.authorName || 'Покупатель'}</span>
@@ -336,6 +337,7 @@ function ReviewCard({
               disabled={busy}
               onClick={() => void generate(hasDraft)}
             >
+              <Sparkles size={16} />
               {busy ? 'Пишем…' : hasDraft ? 'Другой вариант' : 'Черновик ответа'}
             </button>
             {hasDraft && (

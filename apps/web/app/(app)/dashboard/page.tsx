@@ -1,11 +1,20 @@
 'use client';
 
 import type { DashboardResponse, ShopResponse } from '@sellerpulse/shared';
+import {
+  ChartColumn,
+  Table2,
+  Wallet,
+  ShoppingBag,
+  PackageCheck,
+  type LucideIcon,
+} from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useState } from 'react';
 import { BarChart } from '@/components/bar-chart';
 import { Notice } from '@/components/auth-card';
-import { Card, EmptyState, PageHeader, selectClass } from '@/components/ui';
+import { Card, EmptyState, PageHeader, PeriodPicker, selectClass } from '@/components/ui';
 import { formatCompact } from '@/lib/chart';
 import { formatDay, formatInt, formatRub, formatRubExact } from '@/lib/format';
 import { useApi } from '@/lib/use-api';
@@ -27,77 +36,78 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader title="Панель">
-        <div
-          role="group"
-          aria-label="Период"
-          className="flex rounded-md border border-zinc-300 p-0.5 dark:border-zinc-700"
-        >
-          {(['7', '30'] as const).map((p) => (
-            <button
-              key={p}
-              type="button"
-              aria-pressed={period === p}
-              onClick={() => setPeriod(p)}
-              className={`rounded px-3 py-1.5 text-sm font-medium ${
-                period === p
-                  ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900'
-                  : 'text-zinc-600 dark:text-zinc-400'
-              }`}
-            >
-              {p} дней
-            </button>
-          ))}
-        </div>
-        <label className="flex flex-col gap-1 text-sm">
-          <span className="sr-only">Магазин</span>
-          <select
-            className={selectClass}
-            value={shopId}
-            onChange={(e) => setShopId(e.target.value)}
-          >
-            <option value="">Все магазины</option>
-            {shops.data?.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {!noShops && (
+          <>
+            <PeriodPicker value={period} onChange={setPeriod} />
+            <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
+              <span className="sr-only">Магазин</span>
+              <select
+                className={selectClass}
+                value={shopId}
+                onChange={(e) => setShopId(e.target.value)}
+              >
+                <option value="">Все магазины</option>
+                {shops.data?.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
       </PageHeader>
 
       {noShops && (
-        <div className="mb-6">
-          <Notice kind="info">
-            Пока нет магазинов.{' '}
-            <Link className="underline" href="/shops">
-              Подключите магазин
-            </Link>
-            , и данные появятся после первой синхронизации.
-          </Notice>
-        </div>
+        <section className="panel flex flex-col items-center px-5 py-12 text-center">
+          <Image src="/parcel.webp" width={160} height={160} alt="" />
+          <h2 className="mt-5 text-2xl font-extrabold">Пока нет магазинов</h2>
+          <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-500">
+            Подключите магазин Wildberries. После первой синхронизации здесь появятся продажи,
+            заказы и остатки.
+          </p>
+          <Link className="btn primary mt-6" href="/shops">
+            Подключить магазин
+          </Link>
+        </section>
       )}
       {dash.error && <Notice kind="error">{dash.error}</Notice>}
 
-      {d && (
+      {d && !noShops && (
         <div className="flex flex-col gap-6" aria-busy={dash.loading}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
             <Stat
+              icon={Wallet}
               label="Выручка"
               value={formatRub(d.totals.revenue)}
               hint={`за ${d.period} дней`}
             />
-            <Stat label="Продажи" value={formatInt(d.totals.sales)} hint="выкупленные заказы" />
-            <Stat label="Заказы" value={formatInt(d.totals.orders)} hint="все новые заказы" />
+            <Stat
+              icon={PackageCheck}
+              label="Продажи"
+              value={formatInt(d.totals.sales)}
+              hint="выкупленные заказы"
+            />
+            <Stat
+              icon={ShoppingBag}
+              label="Заказы"
+              value={formatInt(d.totals.orders)}
+              hint="все новые заказы"
+            />
           </div>
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => setView(view === 'chart' ? 'table' : 'chart')}
-              className="text-sm underline underline-offset-4"
-            >
-              {view === 'chart' ? 'Показать таблицей' : 'Показать графиком'}
-            </button>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-xl font-extrabold tracking-tight">Динамика</h2>
+            <div>
+              <button
+                type="button"
+                onClick={() => setView(view === 'chart' ? 'table' : 'chart')}
+                className="btn outline-btn"
+              >
+                {view === 'chart' ? <Table2 size={17} /> : <ChartColumn size={17} />}
+                {view === 'chart' ? 'Показать таблицей' : 'Показать графиком'}
+              </button>
+            </div>
           </div>
 
           {view === 'chart' ? (
@@ -111,7 +121,12 @@ export default function DashboardPage() {
                 />
               </Card>
               <Card title="Продажи по дням">
-                <BarChart name="Продажи" data={bars((day) => day.sales)} format={formatInt} />
+                <BarChart
+                  variant="alt"
+                  name="Продажи"
+                  data={bars((day) => day.sales)}
+                  format={formatInt}
+                />
               </Card>
             </div>
           ) : (
@@ -176,13 +191,28 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+  icon: Icon,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  icon: LucideIcon;
+}) {
   return (
-    <Card>
-      <div className="text-sm text-zinc-500">{label}</div>
-      <div className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-        {value}
+    <Card className="metric">
+      <div className="flex items-center gap-2 text-sm font-bold">
+        <span>
+          <Icon size={19} />
+        </span>
+        {label}
       </div>
+      <strong className="mt-3 block text-2xl font-extrabold tracking-tight tabular-nums md:text-3xl">
+        {value}
+      </strong>
       <div className="mt-1 text-xs text-zinc-500">{hint}</div>
     </Card>
   );

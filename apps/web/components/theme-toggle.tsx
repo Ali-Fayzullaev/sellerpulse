@@ -1,5 +1,6 @@
 'use client';
 
+import { Moon, Sun } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { applyTheme, readTheme, type ThemeChoice } from '@/lib/theme';
 
@@ -24,16 +25,21 @@ export function ThemeToggle() {
   }, []);
 
   return (
-    <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
-      <span className="sr-only sm:not-sr-only">Тема</span>
+    <label
+      className="theme-picker"
+      title={`Тема · ${OPTIONS.find((o) => o.value === choice)?.label}`}
+    >
+      <Moon className="dark:hidden" size={20} aria-hidden />
+      <Sun className="hidden dark:block" size={20} aria-hidden />
       <select
+        aria-label="Тема"
         value={choice}
         onChange={(e) => {
           const next = e.target.value as ThemeChoice;
           setChoice(next);
           applyTheme(next);
         }}
-        className="rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+        className="absolute inset-0 w-full cursor-pointer opacity-0"
       >
         {OPTIONS.map((o) => (
           <option key={o.value} value={o.value}>
