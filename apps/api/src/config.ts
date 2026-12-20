@@ -8,6 +8,8 @@ const envSchema = z.object({
   WEB_ORIGIN: z.url().default('http://localhost:3100'),
   /** Base URL for links in emails (verify email, reset password). */
   WEB_URL: z.url().default('http://localhost:3100'),
+  /** Refresh cookie path as the browser sees it: /api/auth behind the site's proxy. */
+  COOKIE_PATH: z.string().startsWith('/').default('/auth'),
   DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().default('redis://localhost:16379'),
   JWT_ACCESS_SECRET: z.string().min(32, 'must be at least 32 characters'),

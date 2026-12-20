@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl, postJson } from './api';
 
 describe('apiUrl', () => {
+  it('keeps a path base relative, for the site proxy', () => {
+    expect(apiUrl('/auth/login', '/api')).toBe('/api/auth/login');
+    expect(apiUrl('shops', '/api/')).toBe('/api/shops');
+  });
+
   it('joins base and path', () => {
     expect(apiUrl('/health', 'http://api:3001')).toBe('http://api:3001/health');
   });

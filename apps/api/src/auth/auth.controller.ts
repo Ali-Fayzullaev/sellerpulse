@@ -115,14 +115,15 @@ export class AuthController {
   /**
    * httpOnly: JavaScript cannot read it (XSS cannot steal it).
    * SameSite=Strict: the browser does not send it from other sites (CSRF).
-   * Path=/auth: it is sent only to auth routes, not to every API call.
+   * Path=/auth: it is sent only to auth routes, not to every API call. Behind the
+   * site's /api proxy the browser sees /api/auth, so the path comes from config.
    */
   private cookieOptions(): CookieOptions {
     return {
       httpOnly: true,
       secure: this.config.COOKIE_SECURE,
       sameSite: 'strict',
-      path: '/auth',
+      path: this.config.COOKIE_PATH,
     };
   }
 }

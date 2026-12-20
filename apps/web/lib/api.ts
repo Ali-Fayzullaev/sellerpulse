@@ -1,8 +1,14 @@
 const DEFAULT_API_URL = 'http://localhost:3101';
 
-/** Builds an absolute API URL from NEXT_PUBLIC_API_URL. */
+/**
+ * API URL from NEXT_PUBLIC_API_URL. An absolute base (http://localhost:3101) calls the API
+ * directly; a path base (/api) goes through the site's own proxy, so cookies stay first-party.
+ */
 export function apiUrl(path: string, base = process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL) {
-  return new URL(path.replace(/^\/+/, ''), base.endsWith('/') ? base : `${base}/`).toString();
+  const root = base.endsWith('/') ? base : `${base}/`;
+  const rel = path.replace(/^\/+/, '');
+  if (root.startsWith('/')) return `${root}${rel}`;
+  return new URL(rel, root).toString();
 }
 
 export interface ApiResult {
