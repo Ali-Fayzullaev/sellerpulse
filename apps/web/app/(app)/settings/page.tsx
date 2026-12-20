@@ -3,7 +3,7 @@
 import type { NotificationSettings, TelegramLinkResponse } from '@sellerpulse/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { buttonClass, Notice } from '@/components/auth-card';
-import { Card, PageHeader, secondaryButtonClass, selectClass } from '@/components/ui';
+import { Skeleton, Card, PageHeader, secondaryButtonClass, selectClass } from '@/components/ui';
 import { authFetch } from '@/lib/api';
 import { useApi } from '@/lib/use-api';
 
@@ -85,6 +85,7 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title="Настройки" />
+      {settings.loading && !data && <Skeleton />}
       {settings.error && <Notice kind="error">{settings.error}</Notice>}
       {data && (
         <div className="grid max-w-3xl grid-cols-1 gap-6">
