@@ -1,8 +1,24 @@
 # SellerPulse
 
+[![CI](https://github.com/Ali-Fayzullaev/sellerpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/Ali-Fayzullaev/sellerpulse/actions/workflows/ci.yml)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6)
+![Next.js](https://img.shields.io/badge/Next.js-16-000000)
+![NestJS](https://img.shields.io/badge/NestJS-12-e0234e)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Prisma-336791)
+
 Сервис для продавцов маркетплейсов: подключаешь магазин по API-ключу и видишь товары, остатки,
 заказы и продажи в одном месте. Важные события приходят в Telegram, а AI помогает написать
 черновик ответа на отзыв.
+
+**Онлайн: [sellerpulse-navy.vercel.app](https://sellerpulse-navy.vercel.app)**
+
+| Что посмотреть | Как                                                                                      |
+| -------------- | ---------------------------------------------------------------------------------------- |
+| Свой кабинет   | [Регистрация](https://sellerpulse-navy.vercel.app/register): письмо не нужно, вход сразу |
+| Без входа      | [Демо-кабинет](https://sellerpulse-navy.vercel.app/demo) на данных в браузере            |
+
+После регистрации на странице «Магазины» нажмите «Заполнить тестовые данные» и «Подключить».
+Через минуту появятся товары, заказы и отзывы вымышленного магазина.
 
 Это учебный проект для портфолио. Он не связан с Wildberries, Ozon или другими маркетплейсами и не
 является их официальным сервисом. Все магазины, товары, покупатели и отзывы вымышленные.
@@ -12,9 +28,9 @@
 > методы. Для Ozon есть отдельный клиент и тестовый магазин.
 > Работа с реальными магазинами пока не проверялась.
 
-[Демо-кабинет](http://localhost:3100/demo) после запуска работает без регистрации. В нём можно
+[Демо-кабинет](https://sellerpulse-navy.vercel.app/demo) работает без регистрации. В нём можно
 сравнить два вымышленных магазина, выбрать период, рассчитать прибыль и скачать Excel.
-На [главной](http://localhost:3100) доступны примеры уведомлений и ответов на отзывы.
+На [главной](https://sellerpulse-navy.vercel.app) доступны примеры уведомлений и ответов на отзывы.
 
 ![Главная страница SellerPulse](docs/screenshots/home-light.png)
 
@@ -78,13 +94,24 @@ flowchart LR
 - **packages** — `shared` (схемы zod для api и web), `db` (Prisma), `crypto` (шифрование ключей),
   `marketplaces` (клиенты WB и Ozon).
 
+| Слой   | Технологии                                                       |
+| ------ | ---------------------------------------------------------------- |
+| Сайт   | Next.js 16 (App Router), React, Tailwind CSS 4                   |
+| API    | NestJS 12, zod, argon2, JWT (jose)                               |
+| Фон    | BullMQ, Redis, token bucket на ключ продавца                     |
+| Данные | PostgreSQL, Prisma 7, шифрование ключей AES-256-GCM              |
+| Тесты  | Vitest, supertest, Playwright                                    |
+| Сборка | pnpm workspaces, Docker Compose, GitHub Actions                  |
+| Онлайн | Vercel (сайт), Railway (api, worker, mock, Redis), Supabase (БД) |
+
 Подробнее: [план и методы WB](docs/plan-v1.md), [mock-сервер](docs/mock-marketplaces.md),
 [Telegram](docs/telegram-api.md), [DeepSeek](docs/deepseek-api.md),
 [проверка безопасности](docs/security-check.md), [деплой](docs/deploy.md).
 
 ## Запуск
 
-Нужны Docker и Docker Compose.
+Онлайн-версия собрана по [docs/deploy.md](docs/deploy.md): Vercel, Railway и Supabase.
+Локально нужны Docker и Docker Compose.
 
 ```bash
 cp .env.example .env
@@ -150,6 +177,9 @@ pnpm lint && pnpm typecheck && pnpm test
 - Расходы вводятся в браузере для конкретного отчёта и сбрасываются при смене периода или магазина. Изменение прибыли зависит от введённых данных.
 - Сервис только читает данные: не меняет цены и остатки, не публикует ответы на отзывы.
 - Нет оплаты, команд и ролей. Установка доступна как веб-приложение в поддерживаемых браузерах.
-- Telegram работает через long polling. Для деплоя нужен webhook, он ещё не сделан.
+- Telegram работает через long polling. Для деплоя нужен webhook, он ещё не сделан. В онлайн-версии
+  Telegram и DeepSeek подменены mock-сервером.
+- В онлайн-версии лимит попыток входа через прокси Vercel пока не срабатывает: подробности в
+  [docs/deploy.md](docs/deploy.md#что-важно-знать).
 - Известные компромиссы безопасности (например, access-токен живёт до 15 минут после выхода)
   описаны в [docs/security-check.md](docs/security-check.md).
