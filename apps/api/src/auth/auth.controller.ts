@@ -30,8 +30,8 @@ export class AuthController {
   @Post('register')
   @HttpCode(202)
   async register(@Body(new ZodValidationPipe(registerSchema)) body: RegisterInput) {
-    await this.auth.register(body);
-    return ACCEPTED;
+    const ready = await this.auth.register(body);
+    return ready ? { message: 'Аккаунт создан, можно войти', ready: true } : ACCEPTED;
   }
 
   @Post('verify-email')

@@ -3,7 +3,7 @@ import { SecretBox } from '@sellerpulse/crypto';
 import { createPrismaClient, type PrismaClient } from '@sellerpulse/db';
 import { Redis } from 'ioredis';
 import { APP_CONFIG, loadConfig, type AppConfig } from '../config.js';
-import { SmtpMailer } from './mailer.js';
+import { DroppingMailer, SmtpMailer } from './mailer.js';
 import { MarketplaceClients } from './marketplaces.js';
 import { RateLimiter } from './rate-limiter.js';
 import { CLOCK, MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX, type Clock } from './tokens.js';
@@ -25,7 +25,8 @@ import { CLOCK, MAILER, MARKETPLACES, PRISMA, REDIS, SECRET_BOX, type Clock } fr
     {
       provide: MAILER,
       inject: [APP_CONFIG],
-      useFactory: (config: AppConfig) => new SmtpMailer(config.SMTP_URL, config.MAIL_FROM),
+      useFactory: (config: AppConfig) =>
+        config.SMTP_URL ? new SmtpMailer(config.SMTP_URL, config.MAIL_FROM) : new DroppingMailer(),
     },
     {
       provide: SECRET_BOX,

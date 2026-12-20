@@ -391,3 +391,28 @@ describe('response headers', () => {
     expect(res.headers['x-powered-by']).toBeUndefined();
   });
 });
+
+describe('database', () => {
+  it('27. every table has row level security on (Supabase Data API sees nothing)', async () => {
+    const open = await ctx.prisma.$queryRaw<{ tablename: string }[]>`
+      SELECT tablename FROM pg_tables
+      WHERE schemaname = current_schema() AND NOT rowsecurity`;
+    expect(open.map((t) => t.tablename)).toEqual([]);
+  });
+});
+
+describe('client address behind proxies', () => {
+  it('28. without TRUST_PROXY a forged X-Forwarded-For does not dodge the login limit', async () => {
+    for (let i = 0; i < 12; i++) {
+      await ctx.http
+        .post('/auth/login')
+        .set('X-Forwarded-For', `203.0.113.${i}`)
+        .send({ email: 'alice@example.test', password: 'wrong password!' });
+    }
+    const res = await ctx.http
+      .post('/auth/login')
+      .set('X-Forwarded-For', '203.0.113.200')
+      .send({ email: 'alice@example.test', password: 'wrong password!' });
+    expect(res.status).toBe(429);
+  });
+});

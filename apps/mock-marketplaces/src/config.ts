@@ -2,6 +2,8 @@ import { z } from 'zod';
 import { mockModeSchema } from './common/control.js';
 
 const envSchema = z.object({
+  /** 0.0.0.0 locally; :: on hosts whose private network is IPv6 (Railway). */
+  LISTEN_HOST: z.string().min(1).default('0.0.0.0'),
   MOCK_WB_PORT: z.coerce.number().int().positive().default(4010),
   MOCK_OZON_PORT: z.coerce.number().int().positive().default(4020),
   MOCK_TELEGRAM_PORT: z.coerce.number().int().positive().default(4030),

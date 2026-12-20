@@ -25,6 +25,13 @@ export class SmtpMailer implements Mailer {
   }
 }
 
+/** Sends nothing: a demo deploy has no mail service. Logs only the subject, never links. */
+export class DroppingMailer implements Mailer {
+  async send(message: MailMessage): Promise<void> {
+    console.warn(`email not sent (no SMTP_URL): ${message.subject}`);
+  }
+}
+
 /** Keeps messages in memory. Used in tests. */
 export class InMemoryMailer implements Mailer {
   readonly messages: MailMessage[] = [];

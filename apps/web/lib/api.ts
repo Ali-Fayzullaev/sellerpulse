@@ -50,10 +50,13 @@ const jsonInit = (method: string, body: unknown, headers: HeadersInit = {}): Req
   body: JSON.stringify(body),
 });
 
-/** POSTs JSON without a login and returns the API message. */
-export async function postJson(path: string, body: unknown): Promise<ApiResult> {
-  const { ok, status, message } = await send(path, jsonInit('POST', body));
-  return { ok, status, message };
+/** POSTs JSON without a login and returns the API message (and body, for extra flags). */
+export async function postJson(
+  path: string,
+  body: unknown,
+): Promise<ApiResult & { data: unknown }> {
+  const { ok, status, message, data } = await send(path, jsonInit('POST', body));
+  return { ok, status, message, data };
 }
 
 // ---------- session ----------
