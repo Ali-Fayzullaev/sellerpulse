@@ -4,7 +4,8 @@ import type { DashboardResponse } from '@sellerpulse/shared';
 import { useState } from 'react';
 import { Sparkles, Download } from 'lucide-react';
 import { formatRub, formatRubExact, formatInt } from '@/lib/format';
-import { finance, inventoryRows, percent, type Expenses } from '@/lib/report';
+import { ranking } from '@/lib/planning';
+import { profitSummary, productKey, inventoryRows, percent, type Expenses } from '@/lib/report';
 import { saveReport } from '@/lib/excel';
 import { authFetch, type Query } from '@/lib/api';
 import { ProductPhoto } from './product-photo';
@@ -12,17 +13,27 @@ import { Card, EmptyState } from './ui';
 import { Notice } from './auth-card';
 
 type Report = { d: DashboardResponse };
-export type Inputs = Record<keyof Expenses, string>;
-export const blank: Inputs = { unit: '', other: '', rate: '' };
+export type Inputs = Record<'unit' | 'other' | 'rate', string> & { units: Record<string, string> };
+export const blank: Inputs = { unit: '', other: '', rate: '', units: {} };
 export function parseInputs(v: Inputs): Expenses | null {
   const costs = { unit: Number(v.unit), other: Number(v.other), rate: Number(v.rate) };
   if (
-    Object.values(v).every((x) => !x) ||
+    ![v.unit, v.other, v.rate, ...Object.values(v.units)].some(Boolean) ||
+    Object.values(v.units).some(
+      (x) => !Number.isFinite(Number(x)) || Number(x) < 0 || Number(x) > 1e10,
+    ) ||
     Object.values(costs).some((x) => !Number.isFinite(x) || x < 0 || x > 1e10) ||
     costs.rate > 100
   )
     return null;
-  return costs;
+  return {
+    ...costs,
+    units: Object.fromEntries(
+      Object.entries(v.units)
+        .filter(([, x]) => x !== '')
+        .map(([k, x]) => [k, Number(x)]),
+    ),
+  };
 }
 
 export function ExportButton({
@@ -60,71 +71,158 @@ export function Profit({
   onChange,
 }: Report & { inputs: Inputs; onChange: (v: Inputs) => void }) {
   const costs = parseInputs(inputs);
-  const result = costs ? finance(d.totals, costs) : null;
+  const [selected, setSelected] = useState('');
+  const sku = selected || (d.productSales[0] ? productKey(d.productSales[0]) : '');
+  const [limit, setLimit] = useState(10);
+  const ranked = costs ? ranking(d, costs) : [];
+  const result = costs ? profitSummary(d, costs) : null;
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <Card title="Расходы за период">
-        <p className="mb-5 text-sm text-zinc-500">
-          Укажите среднюю себестоимость одной проданной единицы и расходы для выбранных магазинов.
-          Пустые поля считаем нулевыми.
+    <>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Расходы за период">
+          <p className="mb-5 text-sm text-zinc-500">
+            Укажите среднюю себестоимость одной проданной единицы и расходы для выбранных магазинов.
+            Пустые поля считаем нулевыми.
+          </p>
+          {(
+            [
+              ['unit', 'Себестоимость единицы, ₽'],
+              ['rate', 'Комиссия от выручки, %'],
+              ['other', 'Логистика, реклама и прочие расходы, ₽'],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="mb-4 flex flex-col text-sm">
+              {label}
+              <input
+                className="field"
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min={0}
+                max={key === 'rate' ? 100 : 1e10}
+                placeholder="0"
+                value={inputs[key]}
+                onChange={(e) => onChange({ ...inputs, [key]: e.target.value })}
+              />
+            </label>
+          ))}
+          {sku && (
+            <details className="mb-4 rounded-xl bg-[var(--canvas)] p-3 text-sm">
+              <summary className="cursor-pointer font-bold">
+                Себестоимость по артикулам ({Object.values(inputs.units).filter(Boolean).length})
+              </summary>
+              <label className="mt-3 flex flex-col">
+                Артикул
+                <select className="field" value={sku} onChange={(e) => setSelected(e.target.value)}>
+                  {d.productSales.map((p) => (
+                    <option key={productKey(p)} value={productKey(p)}>
+                      {p.article || p.externalId} · {p.title} ·{' '}
+                      {d.stores.find((s) => s.id === p.shopId)?.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="mt-3 flex flex-col">
+                Своя себестоимость, ₽
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step=".01"
+                  min="0"
+                  max="10000000000"
+                  className="field"
+                  placeholder={inputs.unit || '0'}
+                  value={inputs.units[sku] ?? ''}
+                  onChange={(e) =>
+                    onChange({ ...inputs, units: { ...inputs.units, [sku]: e.target.value } })
+                  }
+                />
+              </label>
+              <p className="hint mt-2">Оставьте поле пустым для расчёта по общей ставке.</p>
+            </details>
+          )}
+          <button onClick={() => onChange(blank)} className="btn outline-btn">
+            Сбросить
+          </button>
+        </Card>
+        <Card title="Оценка прибыли">
+          <div aria-live="polite">
+            <strong className="text-3xl font-extrabold tracking-tight">
+              {result ? formatRubExact(result.profit) : '—'}
+            </strong>
+            <dl className="mt-4">
+              {[
+                ['Выручка', formatRubExact(d.totals.revenue)],
+                ['Выкуплено, шт.', formatInt(d.totals.sales)],
+                ['Расходы', result ? formatRubExact(result.expenses) : '—'],
+                ['Маржа', percent(result?.margin ?? null)],
+                ['Рентабельность затрат', percent(result?.roi ?? null)],
+              ].map(([name, value]) => (
+                <div key={name} className="report-line">
+                  <dt>{name}</dt>
+                  <dd className="font-bold">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-sm text-zinc-500">
+              {result
+                ? 'Маржа показывает долю прибыли в выручке, рентабельность — отношение прибыли к расходам.'
+                : 'Введите расходы. Комиссия от 0 до 100%, суммы от 0 до 10 млрд ₽.'}
+            </p>
+            <p className="mt-3 text-xs text-zinc-500">
+              Учитываются только введённые расходы. Расчёт действует до смены периода или магазина и
+              попадёт в Excel.
+            </p>
+          </div>
+        </Card>
+      </div>
+      <Card title="Рейтинг товаров по прибыли">
+        <p className="hint">
+          Для товаров без отдельной себестоимости действует общая ставка. Общие расходы распределены
+          по числу выкупленных единиц. Комиссия рассчитана от выручки каждого товара.
         </p>
-        {(
-          [
-            ['unit', 'Себестоимость единицы, ₽'],
-            ['rate', 'Комиссия от выручки, %'],
-            ['other', 'Логистика, реклама и прочие расходы, ₽'],
-          ] as const
-        ).map(([key, label]) => (
-          <label key={key} className="mb-4 flex flex-col text-sm">
-            {label}
-            <input
-              className="field"
-              type="number"
-              inputMode="decimal"
-              step="any"
-              min={0}
-              max={key === 'rate' ? 100 : 1e10}
-              placeholder="0"
-              value={inputs[key]}
-              onChange={(e) => onChange({ ...inputs, [key]: e.target.value })}
-            />
-          </label>
-        ))}
-        <button onClick={() => onChange(blank)} className="btn outline-btn">
-          Сбросить
-        </button>
+        {!costs ? (
+          <EmptyState>Заполните расходы выше, чтобы увидеть рейтинг.</EmptyState>
+        ) : !ranked.length ? (
+          <EmptyState>Нет выкупов за период</EmptyState>
+        ) : (
+          <>
+            <ol>
+              {ranked.slice(0, limit).map((p, i) => (
+                <li key={p.shopId + ':' + p.externalId} className="rank-row">
+                  <span>{i + 1}</span>
+                  <ProductPhoto {...p} />
+                  <div className="min-w-0 flex-1">
+                    <b>{p.title}</b>
+                    <small>
+                      {d.stores.find((s) => s.id === p.shopId)?.name} · {p.article || p.externalId}{' '}
+                      · {formatInt(p.sales)} шт. · Себестоимость {formatRubExact(p.unit)}/шт.
+                    </small>
+                  </div>
+                  <div className="text-right">
+                    <strong
+                      className={
+                        p.profit < 0
+                          ? 'text-rose-600 dark:text-rose-300'
+                          : 'text-emerald-700 dark:text-emerald-300'
+                      }
+                    >
+                      {formatRubExact(p.profit)}
+                    </strong>
+                    <small>Маржа {percent(p.margin)}</small>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {ranked.length > limit && (
+              <button className="btn outline-btn" onClick={() => setLimit(limit + 20)}>
+                Показать ещё
+              </button>
+            )}
+          </>
+        )}
       </Card>
-      <Card title="Оценка прибыли">
-        <div aria-live="polite">
-          <strong className="text-3xl font-extrabold tracking-tight">
-            {result ? formatRubExact(result.profit) : '—'}
-          </strong>
-          <dl className="mt-4">
-            {[
-              ['Выручка', formatRubExact(d.totals.revenue)],
-              ['Выкуплено, шт.', formatInt(d.totals.sales)],
-              ['Расходы', result ? formatRubExact(result.expenses) : '—'],
-              ['Маржа', percent(result?.margin ?? null)],
-              ['Рентабельность затрат', percent(result?.roi ?? null)],
-            ].map(([name, value]) => (
-              <div key={name} className="report-line">
-                <dt>{name}</dt>
-                <dd className="font-bold">{value}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="mt-3 text-sm text-zinc-500">
-            {result
-              ? 'Маржа показывает долю прибыли в выручке, рентабельность — отношение прибыли к расходам.'
-              : 'Введите расходы. Комиссия от 0 до 100%, суммы от 0 до 10 млрд ₽.'}
-          </p>
-          <p className="mt-3 text-xs text-zinc-500">
-            Учитываются только введённые расходы. Расчёт действует до смены периода или магазина и
-            попадёт в Excel.
-          </p>
-        </div>
-      </Card>
-    </div>
+    </>
   );
 }
 

@@ -4,7 +4,8 @@ import { Bell, CheckCheck, X, Package, ShoppingBag, MessagesSquare } from 'lucid
 import { useEffect, useRef, useState } from 'react';
 import type { FeedItem } from '@sellerpulse/shared';
 import { useApi } from '@/lib/use-api';
-import { formatDateTime } from '@/lib/format';
+import { OrderSound } from './order-sound';
+import { ProductPhoto } from './product-photo';
 import { EmptyState, Skeleton } from './ui';
 import { Notice } from './auth-card';
 
@@ -12,6 +13,7 @@ const icons = { order: ShoppingBag, stock: Package, review: MessagesSquare };
 export function Inbox({ userId, timezone }: { userId: string; timezone: string }) {
   const storageKey = 'sellerpulse:read:' + userId;
   const [seen, setSeen] = useState<string[]>([]);
+  const [onlyNew, setOnlyNew] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const { data, error, reload, loading } = useApi<FeedItem[]>('/events');
   const rows = data ?? [];
@@ -34,7 +36,26 @@ export function Inbox({ userId, timezone }: { userId: string; timezone: string }
       /* Storage unavailable. Keep read state in memory. */
     }
   }
-  const unread = rows.filter((x) => !seen.includes(x.id)).length;
+  const fresh = rows.filter((x) => !seen.includes(x.id));
+  const unread = fresh.length;
+  const date = new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: timezone,
+  });
+  const clock = new Intl.DateTimeFormat('ru-RU', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: timezone,
+  });
+  const groups = new Map<string, FeedItem[]>();
+  for (const item of onlyNew ? fresh : rows) {
+    const key = date.format(new Date(item.time));
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
   return (
     <>
       <button
@@ -42,6 +63,7 @@ export function Inbox({ userId, timezone }: { userId: string; timezone: string }
         aria-label={'Уведомления, непрочитанных ' + unread}
         title="Уведомления"
         onClick={() => {
+          setOnlyNew(false);
           reload();
           panel.current?.showModal();
         }}
@@ -57,41 +79,80 @@ export function Inbox({ userId, timezone }: { userId: string; timezone: string }
           if (e.target === panel.current) panel.current.close();
         }}
       >
-        <div className="p-5">
-          <header className="mb-3 flex items-center justify-between">
-            <h2 className="text-xl font-extrabold">Уведомления</h2>
-            <button aria-label="Закрыть" onClick={() => panel.current?.close()}>
-              <X size={20} />
-            </button>
-          </header>
-          {unread > 0 && (
-            <button className="btn outline-btn mb-4" onClick={() => read(rows.map((x) => x.id))}>
-              <CheckCheck size={17} />
-              Прочитать все
-            </button>
-          )}
-          {loading && !data && <Skeleton />}
-          {error && <Notice kind="error">{error}</Notice>}
-          {data && !data.length && <EmptyState>Новых событий пока нет</EmptyState>}
-          {rows.map((x) => {
-            const Icon = icons[x.kind];
-            return (
-              <button
-                className="event"
-                key={x.id}
-                data-new={!seen.includes(x.id)}
-                onClick={() => read([x.id])}
-              >
-                <Icon size={19} />
-                <div>
-                  {x.message}
-                  <small>
-                    {x.shop} · {formatDateTime(x.time, timezone)}
-                  </small>
-                </div>
+        <div className="inbox-body">
+          <header>
+            <div className="inbox-title">
+              <h2>Уведомления</h2>
+              {unread > 0 && <strong>{unread}</strong>}
+              <button aria-label="Закрыть" onClick={() => panel.current?.close()}>
+                <X size={19} />
               </button>
-            );
-          })}
+            </div>
+            <div className="inbox-tools">
+              <div role="group" aria-label="Показать уведомления">
+                <button aria-pressed={!onlyNew} onClick={() => setOnlyNew(false)}>
+                  Все
+                </button>
+                <button aria-pressed={onlyNew} onClick={() => setOnlyNew(true)}>
+                  Новые
+                </button>
+              </div>
+              {unread > 0 && (
+                <button className="mark-all" onClick={() => read(rows.map((x) => x.id))}>
+                  <CheckCheck size={17} />
+                  Прочитать все
+                </button>
+              )}
+            </div>
+            <OrderSound userId={userId} events={data} />
+          </header>
+          <div className="inbox-list" key={String(onlyNew)}>
+            {loading && !data && <Skeleton />}
+            {error && <Notice kind="error">{error}</Notice>}
+            {data && !groups.size && (
+              <EmptyState>
+                {onlyNew ? 'Все уведомления прочитаны' : 'Новых событий пока нет'}
+              </EmptyState>
+            )}
+            {Array.from(groups, ([day, items]) => (
+              <section key={day}>
+                <h3>{day === date.format() ? 'Сегодня' : day}</h3>
+                {items.map((x) => {
+                  const Icon = icons[x.kind];
+                  const isNew = !seen.includes(x.id);
+                  return (
+                    <button
+                      className="event"
+                      key={x.id}
+                      aria-pressed={!isNew}
+                      data-kind={x.kind}
+                      onClick={() => read([x.id])}
+                    >
+                      <span className="event-thumb" aria-hidden>
+                        <ProductPhoto title={x.title} imageUrl={x.imageUrl} />
+                        <i>
+                          <Icon size={13} strokeWidth={2.4} />
+                        </i>
+                      </span>
+                      <span className="event-copy">
+                        <span className="event-top">
+                          <strong>{x.message}</strong>
+                          <time dateTime={x.time}>{clock.format(new Date(x.time))}</time>
+                          {isNew && (
+                            <span className="unread-dot">
+                              <span className="sr-only">Новое</span>
+                            </span>
+                          )}
+                        </span>
+                        <span className="event-name">{x.title}</span>
+                        <small>{x.shop}</small>
+                      </span>
+                    </button>
+                  );
+                })}
+              </section>
+            ))}
+          </div>
         </div>
       </dialog>
     </>

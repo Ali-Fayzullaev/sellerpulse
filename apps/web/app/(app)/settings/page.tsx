@@ -1,5 +1,6 @@
 'use client';
 
+import { InstallApp } from '@/components/install-app';
 import type { NotificationSettings, TelegramLinkResponse } from '@sellerpulse/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { buttonClass, Notice } from '@/components/auth-card';
@@ -89,6 +90,9 @@ export default function SettingsPage() {
       {settings.error && <Notice kind="error">{settings.error}</Notice>}
       {data && (
         <div className="grid max-w-3xl grid-cols-1 gap-6">
+          <Card title="Приложение SellerPulse">
+            <InstallApp />
+          </Card>
           <Card title="Telegram">
             {data.telegram.linked ? (
               <div className="flex flex-wrap items-center justify-between gap-3">

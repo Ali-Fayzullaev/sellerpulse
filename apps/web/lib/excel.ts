@@ -1,6 +1,7 @@
 import type { DashboardResponse } from '@sellerpulse/shared';
 import type { Row } from 'write-excel-file/browser';
-import { finance, inventoryRows, type Expenses } from './report';
+import { ranking } from './planning';
+import { profitSummary, inventoryRows, type Expenses } from './report';
 
 function sheet(sheet: string, headers: string[], rows: Row[]) {
   return {
@@ -29,7 +30,7 @@ function sheet(sheet: string, headers: string[], rows: Row[]) {
 }
 export async function saveReport(d: DashboardResponse, costs: Expenses | null, demo: boolean) {
   const { default: write } = await import('write-excel-file/browser');
-  const f = costs ? finance(d.totals, costs) : null;
+  const f = costs ? profitSummary(d, costs) : null;
   const first = d.days[0]!.date,
     last = d.days.at(-1)!.date;
   const overview: Row[] = [
@@ -44,7 +45,7 @@ export async function saveReport(d: DashboardResponse, costs: Expenses | null, d
   ];
   if (f && costs)
     overview.push(
-      ['Себестоимость единицы, ₽', costs.unit],
+      ['Средняя себестоимость единицы, ₽', Math.round(f.unit * 100) / 100],
       ['Комиссия, %', costs.rate],
       ['Прочие расходы, ₽', costs.other],
       ['Расходы, ₽', f.expenses],
@@ -77,6 +78,33 @@ export async function saveReport(d: DashboardResponse, costs: Expenses | null, d
         p.until,
       ]),
     ),
+    ...(costs
+      ? [
+          sheet(
+            'Прибыль по товарам',
+            [
+              'Магазин',
+              'Товар',
+              'Артикул',
+              'Выкупы',
+              'Выручка, ₽',
+              'Прибыль, ₽',
+              'Маржа, %',
+              'Себестоимость единицы, ₽',
+            ],
+            ranking(d, costs).map((p) => [
+              d.stores.find((s) => s.id === p.shopId)?.name ?? '',
+              p.title,
+              p.article,
+              p.sales,
+              p.revenue,
+              p.profit,
+              p.margin === null ? null : p.margin * 100,
+              p.unit,
+            ]),
+          ),
+        ]
+      : []),
     sheet(
       'Лидеры',
       ['Товар', 'Артикул', 'Выкупы', 'Выручка, ₽'],

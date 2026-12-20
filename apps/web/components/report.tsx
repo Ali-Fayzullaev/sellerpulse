@@ -1,5 +1,7 @@
 'use client';
 
+import { SalesPlan } from './sales-plan';
+import { Prices } from './prices';
 import { calendarLength } from '@sellerpulse/shared';
 import {
   Comparison,
@@ -36,7 +38,7 @@ import { useApi } from '@/lib/use-api';
 
 type Period = '7' | '30';
 
-const sections = ['Обзор', 'Прибыль', 'Остатки', 'Сравнение'] as const;
+const sections = ['Обзор', 'Прибыль', 'Остатки', 'Сравнение', 'План', 'Цены'] as const;
 
 export function Report({ demo = false }: { demo?: boolean }) {
   const [asOf, setAsOf] = useState('');
@@ -46,6 +48,7 @@ export function Report({ demo = false }: { demo?: boolean }) {
     [],
   );
   const [section, setSection] = useState<(typeof sections)[number]>('Обзор');
+  const planning = section === 'План';
   const [inputs, setInputs] = useState(blank);
   const [range, setRange] = useState<Range | null>(null);
   const [calendar, setCalendar] = useState(false);
@@ -87,22 +90,26 @@ export function Report({ demo = false }: { demo?: boolean }) {
       <PageHeader title={demo ? 'Демо-кабинет' : 'Панель'}>
         {!noShops && (
           <>
-            <PeriodPicker
-              value={range ? null : period}
-              onChange={(p) => {
-                reset();
-                setRange(null);
-                setPeriod(p);
-              }}
-            />
-            <button
-              className="btn outline-btn"
-              aria-expanded={calendar}
-              onClick={() => setCalendar(!calendar)}
-            >
-              <CalendarDays size={17} />
-              {range ? 'Изменить даты' : 'Даты'}
-            </button>
+            {!planning && (
+              <>
+                <PeriodPicker
+                  value={range ? null : period}
+                  onChange={(p) => {
+                    reset();
+                    setRange(null);
+                    setPeriod(p);
+                  }}
+                />
+                <button
+                  className="btn outline-btn"
+                  aria-expanded={calendar}
+                  onClick={() => setCalendar(!calendar)}
+                >
+                  <CalendarDays size={17} />
+                  {range ? 'Изменить даты' : 'Даты'}
+                </button>
+              </>
+            )}
             <label className="flex min-w-0 max-w-full flex-col gap-1 text-sm">
               <span className="sr-only">Магазин</span>
               <select
@@ -122,12 +129,14 @@ export function Report({ demo = false }: { demo?: boolean }) {
                 ))}
               </select>
             </label>
-            {d && <ExportButton d={d} demo={demo} costs={parseInputs(inputs)} />}
+            {d && !planning && section !== 'Цены' && (
+              <ExportButton d={d} demo={demo} costs={parseInputs(inputs)} />
+            )}
           </>
         )}
       </PageHeader>
 
-      {calendar && (
+      {calendar && !planning && (
         <form
           className="panel mb-5 flex flex-wrap items-end gap-4 p-4 text-sm"
           onSubmit={(event) => {
@@ -209,16 +218,29 @@ export function Report({ demo = false }: { demo?: boolean }) {
         <div className="flex flex-col gap-6" aria-busy={!demo && dash.loading}>
           <div className="report-nav" role="group" aria-label="Разделы отчёта">
             {sections.map((s) => (
-              <button key={s} aria-pressed={s === section} onClick={() => setSection(s)}>
+              <button
+                key={s}
+                aria-pressed={s === section}
+                onClick={() => {
+                  setSection(s);
+                  setCalendar(false);
+                }}
+              >
                 {s}
               </button>
             ))}
-            <small>
-              {d.days[0]?.date.split('-').reverse().join('.')} —{' '}
-              {d.days.at(-1)?.date.split('-').reverse().join('.')}
-            </small>
+            {!planning && (
+              <small>
+                {d.days[0]?.date.split('-').reverse().join('.')} —{' '}
+                {d.days.at(-1)?.date.split('-').reverse().join('.')}
+              </small>
+            )}
           </div>
-          {section === 'Сравнение' ? (
+          {planning ? (
+            <SalesPlan key={shopId + d.asOf} asOf={d.asOf} demo={demo} shopId={shopId} />
+          ) : section === 'Цены' ? (
+            <Prices key={shopId} d={d} shopId={shopId} demo={demo} />
+          ) : section === 'Сравнение' ? (
             <Comparison d={d} />
           ) : section === 'Остатки' ? (
             <Inventory d={d} />
@@ -344,8 +366,8 @@ export function Report({ demo = false }: { demo?: boolean }) {
           )}
           <p className="text-xs text-zinc-500">
             Дни считаются по часовому поясу {d.timezone}. Продажа засчитывается в день выкупа.
-            Проценты сравнивают с предыдущим периодом той же длины. Неполная синхронизация влияет на
-            сравнение.
+            {section === 'Обзор' && ' Проценты сравнивают с предыдущим периодом той же длины.'}{' '}
+            Неполная синхронизация влияет на расчёты.
           </p>
         </div>
       )}

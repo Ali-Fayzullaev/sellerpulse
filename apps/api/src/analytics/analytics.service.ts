@@ -101,7 +101,7 @@ export class AnalyticsService {
       LEFT JOIN sold ON sold.day = days.day
       ORDER BY days.day`;
 
-    const topProducts = await this.prisma.$queryRaw<DashboardResponse['topProducts']>`
+    const productSales = await this.prisma.$queryRaw<DashboardResponse['topProducts']>`
       SELECT o."shopId" AS "shopId", o."productExternalId" AS "externalId",
              coalesce(p."title", 'Товар ' || o."productExternalId") AS title,
              coalesce(p."article", '') AS article, p."imageUrl" AS "imageUrl",
@@ -110,8 +110,7 @@ export class AnalyticsService {
       LEFT JOIN "Product" p ON p."shopId" = o."shopId" AND p."externalId" = o."productExternalId"
       WHERE o."shopId" IN (${shops}) AND o."status" = 'BUYOUT' AND o."statusChangedAt" >= ${since} AND o."statusChangedAt" < ${until}
       GROUP BY o."shopId", o."productExternalId", p."title", p."article", p."imageUrl"
-      ORDER BY revenue DESC, sales DESC, o."productExternalId"
-      LIMIT ${TOP_PRODUCTS}`;
+      ORDER BY revenue DESC, sales DESC, o."productExternalId", o."shopId"`;
 
     const inventory = await this.prisma.$queryRaw<DashboardResponse['inventory']>`
       WITH sales AS (
@@ -165,7 +164,8 @@ export class AnalyticsService {
       currency: 'RUB',
       days,
       totals,
-      topProducts,
+      productSales,
+      topProducts: productSales.slice(0, TOP_PRODUCTS),
       lowStock,
       lowStockThreshold: LOW_STOCK_THRESHOLD,
     };
@@ -187,27 +187,53 @@ export class AnalyticsService {
         orderBy: { lowStockSince: 'desc' },
       }),
     ]);
+    const references = [...orders, ...reviews];
+    const catalog = references.length
+      ? await this.prisma.product.findMany({
+          where: {
+            shop,
+            OR: references.map(({ shopId, productExternalId }) => ({
+              shopId,
+              externalId: productExternalId,
+            })),
+          },
+          select: { shopId: true, externalId: true, title: true, imageUrl: true },
+        })
+      : [];
+    const productsByKey = new Map(catalog.map((p) => [p.shopId + ':' + p.externalId, p]));
+    function productInfo(row: { shopId: string; productExternalId: string; productName?: string }) {
+      const product = productsByKey.get(row.shopId + ':' + row.productExternalId);
+      return {
+        title: product?.title || row.productName || 'Товар ' + row.productExternalId,
+        imageUrl: product?.imageUrl ?? null,
+      };
+    }
+    const price = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 2 });
     const items: FeedItem[] = [
       ...products.map((p) => ({
         id: 'stock-' + p.id + p.lowStockSince!.getTime(),
         kind: 'stock' as const,
         shop: p.shop.name,
         time: p.lowStockSince!.toISOString(),
-        message: `Осталось до 5 шт. · ${p.title}`,
+        title: p.title,
+        imageUrl: p.imageUrl,
+        message: `Осталось до ${LOW_STOCK_THRESHOLD} шт.`,
       })),
       ...reviews.map((r) => ({
         id: 'review-' + r.id,
         kind: 'review' as const,
         shop: r.shop.name,
         time: r.publishedAt.toISOString(),
-        message: `Оценка ${r.rating} из 5 · ${r.productName}`,
+        ...productInfo(r),
+        message: `Отзыв · ${r.rating} из 5`,
       })),
       ...orders.map((o) => ({
         id: 'order-' + o.id,
         kind: 'order' as const,
         shop: o.shop.name,
         time: o.orderedAt.toISOString(),
-        message: `Заказ на ${o.price.toFixed(2)} ₽ · ${o.productExternalId}`,
+        ...productInfo(o),
+        message: `Заказ на ${price.format(Number(o.price))} ${o.currency === 'RUB' ? '₽' : o.currency}`,
       })),
     ];
     return items.sort((a, b) => b.time.localeCompare(a.time));

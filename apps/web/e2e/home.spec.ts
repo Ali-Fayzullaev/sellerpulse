@@ -26,9 +26,18 @@ test('guest can explore examples without a shop', async ({ page }) => {
 test('mobile menu, FAQ and saved theme', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await page.getByLabel('Тема').selectOption('dark');
+  const themes = page.getByRole('button', { name: 'Тема', exact: true });
+  await themes.click();
+  await page.getByRole('button', { name: 'Тёмная' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveClass(/dark/);
+  await themes.click();
+  await expect(page.getByRole('button', { name: 'Тёмная' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('group', { name: 'Оформление' })).toBeHidden();
   const menu = page.getByRole('button', { name: 'Меню' });
   await menu.click();
   await page.getByRole('link', { name: 'Вопросы и ответы' }).click();

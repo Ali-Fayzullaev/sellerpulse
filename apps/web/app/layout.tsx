@@ -1,3 +1,4 @@
+import { AppInstallProvider } from '@/components/install-app';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/components/session';
@@ -7,6 +8,8 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'SellerPulse',
+  icons: { apple: '/pulse-180.png' },
+  appleWebApp: { capable: true, title: 'SellerPulse', statusBarStyle: 'default' },
   description:
     'SellerPulse — аналитика продаж, заказов, остатков и отзывов для продавцов Wildberries и Ozon.',
 };
@@ -28,7 +31,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen antialiased">
-        <SessionProvider>{children}</SessionProvider>
+        <AppInstallProvider>
+          <SessionProvider>{children}</SessionProvider>
+        </AppInstallProvider>
       </body>
     </html>
   );

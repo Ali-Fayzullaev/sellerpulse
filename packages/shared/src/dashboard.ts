@@ -56,6 +56,16 @@ export const dashboardDaySchema = z.object({
   revenue: z.number(),
 });
 
+const productSalesSchema = z.object({
+  shopId: z.uuid(),
+  externalId: z.string(),
+  title: z.string(),
+  article: z.string(),
+  imageUrl: z.string().nullable(),
+  sales: z.number().int(),
+  revenue: z.number(),
+});
+
 const summarySchema = dashboardDaySchema.omit({ date: true });
 export const dashboardResponseSchema = z.object({
   period: z.number().int(),
@@ -79,17 +89,8 @@ export const dashboardResponseSchema = z.object({
       sold30: z.number(),
     }),
   ),
-  topProducts: z.array(
-    z.object({
-      shopId: z.uuid(),
-      externalId: z.string(),
-      title: z.string(),
-      article: z.string(),
-      imageUrl: z.string().nullable(),
-      sales: z.number().int(),
-      revenue: z.number(),
-    }),
-  ),
+  productSales: z.array(productSalesSchema),
+  topProducts: z.array(productSalesSchema),
   lowStock: z.array(
     z.object({
       shopId: z.uuid(),
@@ -154,5 +155,7 @@ export type FeedItem = {
   kind: 'order' | 'stock' | 'review';
   time: string;
   shop: string;
+  title: string;
+  imageUrl: string | null;
   message: string;
 };

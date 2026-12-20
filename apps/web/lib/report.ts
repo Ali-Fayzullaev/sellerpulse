@@ -1,6 +1,23 @@
 import type { DashboardResponse } from '@sellerpulse/shared';
 
-export type Expenses = { unit: number; rate: number; other: number };
+export type Expenses = {
+  unit: number;
+  rate: number;
+  other: number;
+  units?: Record<string, number>;
+};
+export function productKey(p: { shopId: string; externalId: string }) {
+  return p.shopId + ':' + p.externalId;
+}
+export function unitCost(p: { shopId: string; externalId: string }, costs: Expenses) {
+  return costs.units?.[productKey(p)] ?? costs.unit;
+}
+export function profitSummary(d: DashboardResponse, costs: Expenses) {
+  const unit = d.totals.sales
+    ? d.productSales.reduce((n, p) => n + p.sales * unitCost(p, costs), 0) / d.totals.sales
+    : costs.unit;
+  return { ...finance(d.totals, { ...costs, unit }), unit };
+}
 export type Range = { from: string; to: string };
 const money = (n: number) => Math.round(n * 100) / 100;
 export function finance({ sales, revenue }: DashboardResponse['totals'], costs: Expenses) {

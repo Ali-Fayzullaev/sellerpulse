@@ -96,6 +96,51 @@ async function addOrder(
   return created.id;
 }
 
+it('keeps monthly goals and competitor observations private and reimports atomically', async () => {
+  const a = await seller('plans@example.test'),
+    b = await seller('second@example.test');
+  const shopId = await addShop(a.userId);
+  await addProduct(shopId, '101', 'SP', [1]);
+  const productId = (await ctx.http.get('/price-products').set(a.auth).expect(200)).body[0].id;
+  const goal = { month: '2026-03', shopId, sales: 30, revenue: 8000 };
+  await ctx.http.post('/goals').set(a.auth).send(goal).expect(201);
+  await ctx.http.post('/goals').set(b.auth).send(goal).expect(404);
+  expect((await ctx.http.get('/goals?month=2026-03&shopId=' + shopId).set(a.auth)).body.sales).toBe(
+    30,
+  );
+  expect((await ctx.http.get('/goals?month=2026-04&shopId=' + shopId).set(a.auth)).body.sales).toBe(
+    0,
+  );
+  const row = { date: '2026-03-15', own: 700.15, price: 599.99, rival: 'Forma' };
+  const post = (rows: unknown[]) => ctx.http.post('/prices').set(a.auth).send({ productId, rows });
+  await ctx.http
+    .post('/prices')
+    .set(b.auth)
+    .send({ productId, rows: [row] })
+    .expect(404);
+  await post([row]).expect(201);
+  await post([{ ...row, price: 540 }]).expect(201);
+  await post([row, { ...row, date: '2026-03-16' }]).expect(400);
+  await post([row, row]).expect(400);
+  const observations = (
+    await ctx.http
+      .get('/prices/' + productId)
+      .set(a.auth)
+      .expect(200)
+  ).body;
+  expect(observations).toHaveLength(1);
+  expect(observations[0].price).toBe(540);
+  expect((await ctx.http.get('/prices/' + productId).set(b.auth)).body).toEqual([]);
+  await ctx.http
+    .delete('/prices/' + observations[0].id)
+    .set(b.auth)
+    .expect(404);
+  await ctx.http
+    .delete('/prices/' + observations[0].id)
+    .set(a.auth)
+    .expect(200);
+});
+
 describe('GET /dashboard', () => {
   it('compares adjacent local date ranges and scopes store data and alerts', async () => {
     const a = await seller('range@example.test');
@@ -118,7 +163,14 @@ describe('GET /dashboard', () => {
     expect(body.previous.revenue).toBe(1000);
     expect(body.stores[0].orders).toBe(1);
     expect(body.inventory[0].sold30).toBe(3);
-    expect((await ctx.http.get('/events').set(a.auth)).body).toHaveLength(3);
+    const imageUrl = 'https://example.test/one.jpg';
+    await ctx.prisma.product.updateMany({
+      where: { shopId: id },
+      data: { imageUrl, lowStockSince: NOW },
+    });
+    const events = (await ctx.http.get('/events').set(a.auth).expect(200)).body;
+    expect(events).toHaveLength(4);
+    for (const event of events) expect(event).toMatchObject({ title: 'Товар A', imageUrl });
     expect((await ctx.http.get('/events').set(b.auth)).body).toEqual([]);
     for (const path of [
       'from=2026-01-01',

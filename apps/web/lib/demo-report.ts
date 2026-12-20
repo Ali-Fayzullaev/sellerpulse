@@ -82,6 +82,7 @@ export function demoReport(
     inventory: items,
     lowStockThreshold: 5,
     lowStock: items.filter((i) => i.quantity <= 5),
+    productSales: items.filter((p) => p.sales),
     topProducts: items
       .filter((p) => p.sales)
       .sort((a, b) => b.revenue - a.revenue)
