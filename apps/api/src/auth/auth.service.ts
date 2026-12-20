@@ -100,9 +100,11 @@ export class AuthService {
 
   /**
    * Always answers the same way, so nobody can check which emails are registered.
-   * The real outcome goes to the mailbox.
+   * The real outcome goes to the mailbox. Returns true when the account can log in
+   * right away (demo mode: no email step).
    */
-  async register({ email, password }: RegisterInput): Promise<void> {
+  async register({ email, password }: RegisterInput): Promise<boolean> {
+    if (this.config.DEMO_MODE) return this.registerDemo(email, password);
     const existing = await this.prisma.user.findUnique({ where: { email } });
     if (existing) {
       if (existing.emailVerifiedAt) {
@@ -116,13 +118,28 @@ export class AuthService {
       } else {
         await this.sendVerification(existing.id, email);
       }
-      return;
+      return false;
     }
 
     const user = await this.prisma.user.create({
       data: { email, passwordHash: await this.passwords.hash(password) },
     });
     await this.sendVerification(user.id, email);
+    return false;
+  }
+
+  /**
+   * Demo deploy without a mail service: the address is not checked, so the account is
+   * usable at once. An existing account is left as it is, and the answer is the same,
+   * so this does not tell whether the email is taken.
+   */
+  private async registerDemo(email: string, password: string): Promise<boolean> {
+    const passwordHash = await this.passwords.hash(password);
+    await this.prisma.user.createMany({
+      data: [{ email, passwordHash, emailVerifiedAt: new Date() }],
+      skipDuplicates: true,
+    });
+    return true;
   }
 
   async verifyEmail({ token }: VerifyEmailInput): Promise<void> {

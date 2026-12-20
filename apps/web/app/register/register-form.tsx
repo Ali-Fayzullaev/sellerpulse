@@ -4,14 +4,26 @@ import { registerSchema } from '@sellerpulse/shared';
 import Link from 'next/link';
 import { useState, type FormEvent } from 'react';
 import { buttonClass, inputClass, Notice } from '@/components/auth-card';
-import { postJson, type ApiResult } from '@/lib/api';
+import { postJson } from '@/lib/api';
 
 export function RegisterForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [result, setResult] = useState<ApiResult | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof postJson>> | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Demo deploy: the API confirms the account at once, there is no letter to wait for.
+  if (result?.ok && (result.data as { ready?: boolean } | null)?.ready) {
+    return (
+      <Notice kind="ok">
+        {result.message}.{' '}
+        <Link className="underline" href="/login">
+          Войти
+        </Link>
+      </Notice>
+    );
+  }
 
   if (result?.ok) {
     return (

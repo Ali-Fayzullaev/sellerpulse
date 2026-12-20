@@ -9,6 +9,6 @@ import { PasswordService } from './password.service.js';
 @Module({
   controllers: [AuthController, MeController],
   providers: [AuthService, AccessTokenService, PasswordService, AuthGuard],
-  exports: [AccessTokenService, AuthGuard],
+  exports: [AccessTokenService, AuthGuard, PasswordService],
 })
 export class AuthModule {}

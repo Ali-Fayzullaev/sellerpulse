@@ -80,7 +80,7 @@ flowchart LR
 
 Подробнее: [план и методы WB](docs/plan-v1.md), [mock-сервер](docs/mock-marketplaces.md),
 [Telegram](docs/telegram-api.md), [DeepSeek](docs/deepseek-api.md),
-[проверка безопасности](docs/security-check.md).
+[проверка безопасности](docs/security-check.md), [деплой](docs/deploy.md).
 
 ## Запуск
 

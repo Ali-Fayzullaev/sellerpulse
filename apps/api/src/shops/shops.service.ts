@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   ConflictException,
   HttpException,
   HttpStatus,
@@ -15,6 +16,7 @@ import { randomUUID } from 'node:crypto';
 import type { MarketplaceClients } from '../core/marketplaces.js';
 import { RateLimiter } from '../core/rate-limiter.js';
 import { MARKETPLACES, PRISMA, SECRET_BOX } from '../core/tokens.js';
+import { APP_CONFIG, type AppConfig } from '../config.js';
 
 /** Without these WB categories we cannot load products, stocks and orders. */
 const REQUIRED_WB_SCOPES: WbCategory[] = ['content', 'analytics'];
@@ -88,6 +90,7 @@ export class ShopsService {
     @Inject(SECRET_BOX) private readonly secrets: SecretBox,
     @Inject(MARKETPLACES) private readonly clients: MarketplaceClients,
     private readonly rateLimiter: RateLimiter,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   async list(userId: string): Promise<ShopResponse[]> {
@@ -171,6 +174,17 @@ export class ShopsService {
 
   /** Disconnect: the row and the encrypted key are deleted. */
   async disconnect(userId: string, shopId: string): Promise<void> {
+    // The shared demo account must keep its shops for the next visitor.
+    if (this.config.DEMO_MODE) {
+      const user = await this.prisma.user.findUnique({ where: { id: userId } });
+      if (user?.email === this.config.DEMO_EMAIL) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'DEMO_ACCOUNT',
+          message: 'В демо-аккаунте магазины отключить нельзя. Создайте свой аккаунт',
+        });
+      }
+    }
     const { count } = await this.prisma.shop.deleteMany({ where: { id: shopId, userId } });
     if (count === 0) throw this.notFound();
   }

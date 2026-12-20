@@ -5,6 +5,21 @@ const booleanString = z.enum(['true', 'false']).transform((value) => value === '
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(3001),
+  /** 0.0.0.0 locally; :: on hosts whose private network is IPv6 (Railway). */
+  LISTEN_HOST: z.string().min(1).default('0.0.0.0'),
+  /**
+   * How many proxies stand in front of the api (Express trust proxy). 0: the socket address
+   * is the client. Behind Vercel and Railway it is 2, so login limits count real visitors.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+  /**
+   * Public demo: sign-up needs no email, and a shared demo account with fictional shops
+   * is created at start. Never turn it on with real marketplace keys.
+   */
+  DEMO_MODE: booleanString.default(false),
+  DEMO_EMAIL: z.email().default('demo@example.test'),
+  /** Not a secret: it is shown on the login page of the demo. */
+  DEMO_PASSWORD: z.string().min(8).default('demo-password-123'),
   WEB_ORIGIN: z.url().default('http://localhost:3100'),
   /** Base URL for links in emails (verify email, reset password). */
   WEB_URL: z.url().default('http://localhost:3100'),
@@ -16,6 +31,7 @@ const envSchema = z.object({
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().positive().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
   COOKIE_SECURE: booleanString.optional(),
+  /** Empty: emails are dropped (demo deploy without a mail service). */
   SMTP_URL: z.string().default('smtp://localhost:1025'),
   MAIL_FROM: z.string().default('SellerPulse <no-reply@sellerpulse.local>'),
   /** 32 random bytes in base64: encrypts seller API keys. */

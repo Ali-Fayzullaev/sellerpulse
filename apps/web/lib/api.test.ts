@@ -28,7 +28,12 @@ describe('postJson', () => {
         .fn()
         .mockResolvedValue(new Response(JSON.stringify({ message: 'Готово' }), { status: 200 })),
     );
-    expect(await postJson('/x', {})).toEqual({ ok: true, status: 200, message: 'Готово' });
+    expect(await postJson('/x', {})).toEqual({
+      ok: true,
+      status: 200,
+      message: 'Готово',
+      data: { message: 'Готово' },
+    });
   });
 
   it('handles a network error', async () => {

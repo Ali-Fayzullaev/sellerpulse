@@ -14,10 +14,10 @@ const ozon = buildOzonServer();
 const telegram = buildTelegramServer({ token: config.MOCK_TELEGRAM_TOKEN });
 const deepseek = buildDeepSeekServer({ apiKey: config.MOCK_DEEPSEEK_KEY });
 
-await wb.listen({ port: config.MOCK_WB_PORT, host: '0.0.0.0' });
-await ozon.listen({ port: config.MOCK_OZON_PORT, host: '0.0.0.0' });
-await telegram.listen({ port: config.MOCK_TELEGRAM_PORT, host: '0.0.0.0' });
-await deepseek.listen({ port: config.MOCK_DEEPSEEK_PORT, host: '0.0.0.0' });
+await wb.listen({ port: config.MOCK_WB_PORT, host: config.LISTEN_HOST });
+await ozon.listen({ port: config.MOCK_OZON_PORT, host: config.LISTEN_HOST });
+await telegram.listen({ port: config.MOCK_TELEGRAM_PORT, host: config.LISTEN_HOST });
+await deepseek.listen({ port: config.MOCK_DEEPSEEK_PORT, host: config.LISTEN_HOST });
 console.log(
   `mock WB on :${config.MOCK_WB_PORT} (mode ${config.MOCK_MODE}, rate limits ${config.MOCK_RATE_LIMITS ? 'on' : 'off'}), mock Ozon on :${config.MOCK_OZON_PORT}, mock Telegram on :${config.MOCK_TELEGRAM_PORT}, mock DeepSeek on :${config.MOCK_DEEPSEEK_PORT}`,
 );

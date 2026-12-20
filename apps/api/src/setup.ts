@@ -23,6 +23,7 @@ export function configureApp(app: INestApplication, config: AppConfig): void {
   expressApp.use(requestLogger);
   expressApp.use(cookieParser());
   expressApp.disable('x-powered-by');
+  if (config.TRUST_PROXY > 0) expressApp.set('trust proxy', config.TRUST_PROXY);
   expressApp.use(securityHeaders);
   expressApp.enableCors({ origin: config.WEB_ORIGIN, credentials: true });
   expressApp.enableShutdownHooks();
