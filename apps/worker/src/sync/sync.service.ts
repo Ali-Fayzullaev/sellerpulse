@@ -42,6 +42,7 @@ export class SyncService
       secrets: new SecretBox(c.ENCRYPTION_KEY),
       limiter: new RateLimiter(this.redis, systemClock),
       clock: systemClock,
+      ozonUrl: c.OZON_API_URL,
       wbUrls: {
         common: c.WB_COMMON_API_URL,
         content: c.WB_CONTENT_API_URL,

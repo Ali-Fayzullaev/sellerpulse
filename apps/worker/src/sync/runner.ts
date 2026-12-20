@@ -1,7 +1,8 @@
+import { syncOzon } from './ozon-sync.js';
 import { Logger } from '@nestjs/common';
 import type { SecretBox } from '@sellerpulse/crypto';
 import { Prisma, type PrismaClient, type SyncEntity } from '@sellerpulse/db';
-import { MarketplaceError, WbClient, type WbUrls } from '@sellerpulse/marketplaces';
+import { MarketplaceError, OzonClient, WbClient, type WbUrls } from '@sellerpulse/marketplaces';
 import type { Clock } from './clock.js';
 import { SyncDelay } from './errors.js';
 import type { RateLimiter } from './rate-limiter.js';
@@ -36,6 +37,7 @@ export interface SyncRunnerOptions {
   limiter: RateLimiter;
   clock: Clock;
   wbUrls: WbUrls;
+  ozonUrl?: string;
   timeoutMs: number;
   intervalsMin: Record<SyncEntity, number>;
   orderFeedPage: number;
@@ -73,14 +75,12 @@ export class SyncRunner {
     const shop = await prisma.shop.findUnique({ where: { id: shopId } });
     if (!shop) return { kind: 'skipped', reason: 'shop deleted' };
     if (shop.status !== 'ACTIVE') return { kind: 'skipped', reason: 'shop key is invalid' };
-    if (shop.marketplace !== 'WB')
-      return { kind: 'skipped', reason: 'marketplace not supported yet' };
 
     const now = () => new Date(clock.now());
     const where = { shopId_entity: { shopId, entity } };
     const nextRunAt = () => new Date(clock.now() + this.o.intervalsMin[entity] * 60_000);
 
-    if (entity === 'REVIEWS' && !shop.scopes.includes('feedbacks')) {
+    if (shop.marketplace === 'WB' && entity === 'REVIEWS' && !shop.scopes.includes('feedbacks')) {
       await prisma.syncState.upsert({
         where,
         create: {
@@ -107,9 +107,10 @@ export class SyncRunner {
       update: { status: 'RUNNING', lastStartedAt: now() },
     });
 
+    const apiKey = this.o.secrets.decrypt(shop.apiKeyEnc, `shop:${shop.id}`);
     const client = new WbClient({
       urls: this.o.wbUrls,
-      apiKey: this.o.secrets.decrypt(shop.apiKeyEnc, `shop:${shop.id}`),
+      apiKey,
       timeoutMs: this.o.timeoutMs,
     });
     const ctx: WbSyncContext = {
@@ -136,7 +137,21 @@ export class SyncRunner {
       });
 
     try {
-      await SYNC_FN[entity](ctx);
+      if (shop.marketplace === 'OZON') {
+        if (!this.o.ozonUrl || !shop.clientId) throw new Error('Missing Ozon configuration');
+        await syncOzon(
+          prisma,
+          new OzonClient({
+            clientId: shop.clientId,
+            apiKey,
+            url: this.o.ozonUrl,
+            timeoutMs: this.o.timeoutMs,
+          }),
+          shopId,
+          entity,
+          now(),
+        );
+      } else await SYNC_FN[entity](ctx);
       await prisma.syncState.update({
         where,
         data: { status: 'OK', lastSuccessAt: now(), lastError: null, nextRunAt: nextRunAt() },
@@ -149,6 +164,12 @@ export class SyncRunner {
         return { kind: 'delay', delayMs: error.delayMs };
       }
       if (error instanceof MarketplaceError) {
+        if (shop.marketplace === 'OZON' && error.kind === 'rate_limit')
+          return { kind: 'delay', delayMs: (error.retryAfterSec ?? 60) * 1000 };
+        if (shop.marketplace === 'OZON' && error.status === 403 && entity !== 'PRODUCTS') {
+          await fail('Проверьте доступ к разделу в Ozon и подписку магазина');
+          return { kind: 'skipped', reason: 'insufficient permissions' };
+        }
         if (error.kind === 'auth') {
           await prisma.shop.update({ where: { id: shopId }, data: { status: 'INVALID_KEY' } });
           await fail('Маркетплейс не принял ключ. Подключите магазин заново.');

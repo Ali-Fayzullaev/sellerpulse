@@ -1,6 +1,6 @@
 import { SecretBox } from '@sellerpulse/crypto';
 import { createPrismaClient, Prisma, type SyncEntity } from '@sellerpulse/db';
-import { buildWbServer, wbData } from '@sellerpulse/mock-marketplaces';
+import { buildOzonServer, buildWbServer, wbData } from '@sellerpulse/mock-marketplaces';
 import type { FastifyInstance } from 'fastify';
 import { Redis } from 'ioredis';
 import { randomUUID } from 'node:crypto';
@@ -28,6 +28,7 @@ const env = process.env as Record<string, string>;
 const prisma = createPrismaClient(env['DATABASE_URL']!);
 const redis = new Redis(env['REDIS_URL']!, { maxRetriesPerRequest: null });
 const secrets = new SecretBox(env['ENCRYPTION_KEY']!);
+const ozon = buildOzonServer();
 let mock: FastifyInstance;
 let mockUrl: string;
 let runner: SyncRunner;
@@ -47,6 +48,7 @@ beforeAll(async () => {
     secrets,
     limiter: new RateLimiter(redis, clock),
     clock,
+    ozonUrl: await ozon.listen({ port: 0, host: '127.0.0.1' }),
     wbUrls: {
       common: `${mockUrl}/common-api`,
       content: `${mockUrl}/content-api`,
@@ -61,6 +63,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await mock.close();
+  await ozon.close();
   await prisma.$disconnect();
   await redis.quit();
 });
@@ -118,6 +121,26 @@ function expectedOrders(asOf: number, since: number) {
     .map((p) => wbData.wbOrderAt(p, asOf))
     .filter((o) => Date.parse(o.updatedAt) >= since);
 }
+
+it('Ozon pages, quantities and repeated imports keep stable rows', async () => {
+  const shopId = await createShop('ozon-demo-key-0001', []);
+  await prisma.shop.update({
+    where: { id: shopId },
+    data: { marketplace: 'OZON', clientId: '123456' },
+  });
+  expect((await findDueSyncs(prisma, clock)).filter((s) => s.shopId === shopId)).toHaveLength(4);
+  for (let pass = 0; pass < 2; pass++) {
+    for (const entity of ['PRODUCTS', 'STOCKS', 'ORDERS', 'REVIEWS'] as const)
+      expect(await runner.run(shopId, entity)).toEqual({ kind: 'done' });
+    expect(await prisma.product.count({ where: { shopId } })).toBe(6);
+    expect(await prisma.stock.count({ where: { shopId } })).toBe(6);
+    expect(await prisma.review.count({ where: { shopId } })).toBe(6);
+    expect(await prisma.order.count({ where: { shopId } })).toBeGreaterThan(480);
+  }
+  const orders = await prisma.order.findMany({ where: { shopId } });
+  expect(orders.length).toBeLessThan(560);
+  expect(orders.some((o) => o.status === 'BUYOUT')).toBe(true);
+}, 30000);
 
 describe('products', () => {
   it('loads all cards, then only changed ones', async () => {

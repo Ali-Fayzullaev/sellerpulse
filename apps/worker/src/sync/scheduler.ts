@@ -13,7 +13,7 @@ const STUCK_MS = 30 * 60_000;
 /** Finds (shop, data kind) pairs whose next run time has come. */
 export async function findDueSyncs(prisma: PrismaClient, clock: Clock): Promise<DueSync[]> {
   const shops = await prisma.shop.findMany({
-    where: { status: 'ACTIVE', marketplace: 'WB' },
+    where: { status: 'ACTIVE' },
     select: { id: true },
   });
   // New shops get their state rows here, due immediately.
@@ -27,7 +27,7 @@ export async function findDueSyncs(prisma: PrismaClient, clock: Clock): Promise<
   const now = new Date(clock.now());
   return prisma.syncState.findMany({
     where: {
-      shop: { status: 'ACTIVE', marketplace: 'WB' },
+      shop: { status: 'ACTIVE' },
       nextRunAt: { lte: now },
       OR: [
         { status: { not: 'RUNNING' } },
