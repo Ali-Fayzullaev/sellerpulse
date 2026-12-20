@@ -4,6 +4,14 @@ const nextConfig: NextConfig = {
   transpilePackages: ['@sellerpulse/shared'],
   poweredByHeader: false,
   devIndicators: false,
+  // Deploy: the browser calls /api/* on the site and the site forwards it to the API host,
+  // so the refresh cookie stays first-party. Unset locally: the browser calls the API directly.
+  async rewrites() {
+    const target = process.env.API_PROXY_URL;
+    return target
+      ? [{ source: '/api/:path*', destination: `${target.replace(/\/+$/, '')}/:path*` }]
+      : [];
+  },
   async headers() {
     return [
       {
