@@ -80,6 +80,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @sellerpulse/web exec playwright install --with-deps chromium
+      # Tests import web helpers that use the built shared package.
+      - run: pnpm --filter @sellerpulse/shared build
       - name: Browser tests (390 and 1440 px, light and dark)
         run: pnpm --filter @sellerpulse/web test:e2e
         env:
