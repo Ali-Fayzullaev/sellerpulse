@@ -97,6 +97,40 @@ async function addOrder(
 }
 
 describe('GET /dashboard', () => {
+  it('compares adjacent local date ranges and scopes store data and alerts', async () => {
+    const a = await seller('range@example.test');
+    const b = await seller('other-range@example.test');
+    const id = await addShop(a.userId);
+    await addProduct(id, 'one', 'A', [1]);
+    for (const orderedAt of [
+      '2026-03-11T20:59:00Z',
+      '2026-03-11T21:00:00Z',
+      '2026-03-12T21:00:00Z',
+    ])
+      await addOrder(id, { product: 'one', orderedAt, status: 'BUYOUT' });
+    const { body } = await ctx.http
+      .get('/dashboard?from=2026-03-12&to=2026-03-12')
+      .set(a.auth)
+      .expect(200);
+    expect(body.days).toHaveLength(1);
+    expect(body.topProducts[0].sales).toBe(1);
+    expect(body.totals.revenue).toBe(1000);
+    expect(body.previous.revenue).toBe(1000);
+    expect(body.stores[0].orders).toBe(1);
+    expect(body.inventory[0].sold30).toBe(3);
+    expect((await ctx.http.get('/events').set(a.auth)).body).toHaveLength(3);
+    expect((await ctx.http.get('/events').set(b.auth)).body).toEqual([]);
+    for (const path of [
+      'from=2026-01-01',
+      'from=2024-01-01&to=2026-03-12',
+      'from=2026-01-03&to=2026-01-01',
+    ])
+      await ctx.http
+        .get('/dashboard?' + path)
+        .set(a.auth)
+        .expect(400);
+  });
+
   it('needs a login', async () => {
     await ctx.http.get('/dashboard').expect(401);
     await ctx.http.get('/orders').expect(401);

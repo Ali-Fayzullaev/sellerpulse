@@ -8,6 +8,8 @@ import {
 import { Prisma, type PrismaClient } from '@sellerpulse/db';
 import {
   LOW_STOCK_THRESHOLD,
+  calendarLength,
+  type FeedItem,
   type DashboardQuery,
   type DashboardResponse,
   type OrdersQuery,
@@ -63,19 +65,23 @@ export class AnalyticsService {
     const shops = this.shopFilter(userId, query.shopId);
     const now = this.clock.now();
     const today = Prisma.sql`((${now.toISOString()}::timestamptz) AT TIME ZONE ${tz})::date`;
-    const firstDay = Prisma.sql`(${today} - ${query.period - 1}::int)`;
+    const period = query.from && query.to ? calendarLength(query.from, query.to) : query.period;
+    const end = query.to ? Prisma.sql`${query.to}::date` : today;
+    const firstDay = Prisma.sql`(${end} - ${period - 1}::int)`;
     const since = utcStartOf(firstDay, tz);
+    const until = utcStartOf(Prisma.sql`(${end} + 1)`, tz);
+    const prior = utcStartOf(Prisma.sql`(${firstDay} - ${period}::int)`, tz);
 
     const days = await this.prisma.$queryRaw<
       { date: string; orders: number; sales: number; revenue: number }[]
     >`
       WITH days AS (
-        SELECT d::date AS day FROM generate_series(${firstDay}, ${today}, interval '1 day') AS d
+        SELECT d::date AS day FROM generate_series((${firstDay} - ${period}::int), ${end}, interval '1 day') AS d
       ),
       placed AS (
         SELECT ${localDay(Prisma.sql`o."orderedAt"`, tz)} AS day, count(*) AS n
         FROM "Order" o
-        WHERE o."shopId" IN (${shops}) AND o."orderedAt" >= ${since}
+        WHERE o."shopId" IN (${shops}) AND o."orderedAt" >= ${prior} AND o."orderedAt" < ${until}
         GROUP BY 1
       ),
       sold AS (
@@ -83,7 +89,7 @@ export class AnalyticsService {
                count(*) AS n, sum(o."price") AS revenue
         FROM "Order" o
         WHERE o."shopId" IN (${shops}) AND o."status" = 'BUYOUT'
-          AND o."statusChangedAt" >= ${since}
+          AND o."statusChangedAt" >= ${prior} AND o."statusChangedAt" < ${until}
         GROUP BY 1
       )
       SELECT to_char(days.day, 'YYYY-MM-DD') AS date,
@@ -102,34 +108,59 @@ export class AnalyticsService {
              count(*)::int AS sales, sum(o."price")::float8 AS revenue
       FROM "Order" o
       LEFT JOIN "Product" p ON p."shopId" = o."shopId" AND p."externalId" = o."productExternalId"
-      WHERE o."shopId" IN (${shops}) AND o."status" = 'BUYOUT' AND o."statusChangedAt" >= ${since}
+      WHERE o."shopId" IN (${shops}) AND o."status" = 'BUYOUT' AND o."statusChangedAt" >= ${since} AND o."statusChangedAt" < ${until}
       GROUP BY o."shopId", o."productExternalId", p."title", p."article", p."imageUrl"
       ORDER BY revenue DESC, sales DESC, o."productExternalId"
       LIMIT ${TOP_PRODUCTS}`;
 
-    const lowStock = await this.prisma.$queryRaw<DashboardResponse['lowStock']>`
-      SELECT p."shopId" AS "shopId", p."externalId" AS "externalId", p."title" AS title,
-             p."article" AS article, sum(s."quantity")::int AS quantity
+    const inventory = await this.prisma.$queryRaw<DashboardResponse['inventory']>`
+      WITH sales AS (
+        SELECT "shopId","productExternalId",count(*)::int AS n FROM "Order"
+        WHERE "shopId" IN (${shops}) AND status='BUYOUT'
+        AND "statusChangedAt" >= ${utcStartOf(Prisma.sql`(${today} - 29)`, tz)}
+        AND "statusChangedAt" <= ${now} GROUP BY 1,2
+      )
+      SELECT p."shopId",p."externalId",p.title,p.article,p."imageUrl",
+             sum(s.quantity)::int AS quantity, coalesce(sales.n,0)::int AS "sold30"
       FROM "Product" p
-      JOIN "Stock" s ON s."shopId" = p."shopId" AND s."productExternalId" = p."externalId"
+      JOIN "Stock" s ON s."shopId"=p."shopId" AND s."productExternalId"=p."externalId"
+      LEFT JOIN sales ON sales."shopId"=p."shopId" AND sales."productExternalId"=p."externalId"
       WHERE p."shopId" IN (${shops})
-      GROUP BY p."shopId", p."externalId", p."title", p."article"
-      HAVING sum(s."quantity") <= ${LOW_STOCK_THRESHOLD}
-      ORDER BY quantity, p."title"
-      LIMIT ${LOW_STOCK_ROWS}`;
+      GROUP BY p.id,sales.n ORDER BY quantity,p.title,p.id`;
+    const lowStock = inventory
+      .filter((item) => item.quantity <= LOW_STOCK_THRESHOLD)
+      .slice(0, LOW_STOCK_ROWS);
 
-    const totals = days.reduce(
-      (acc, d) => ({
-        orders: acc.orders + d.orders,
-        sales: acc.sales + d.sales,
-        revenue: acc.revenue + d.revenue,
-      }),
-      { orders: 0, sales: 0, revenue: 0 },
-    );
-    totals.revenue = Math.round(totals.revenue * 100) / 100;
+    const stores = await this.prisma.$queryRaw<DashboardResponse['stores']>`
+      SELECT s.id, s.name, s.marketplace,
+        count(o.id) FILTER(WHERE o."orderedAt" >= ${since} AND o."orderedAt"<${until})::int AS orders,
+        count(o.id) FILTER(WHERE o.status='BUYOUT' AND o."statusChangedAt">=${since} AND o."statusChangedAt"<${until})::int AS sales,
+        coalesce(sum(o.price) FILTER(WHERE o.status='BUYOUT' AND o."statusChangedAt">=${since} AND o."statusChangedAt"<${until}),0)::float8 AS revenue
+      FROM "Shop" s LEFT JOIN "Order" o ON s.id=o."shopId" AND (
+        (o."orderedAt">=${since} AND o."orderedAt"<${until}) OR
+        (o."statusChangedAt">=${since} AND o."statusChangedAt"<${until}))
+      WHERE s.id IN (${shops})
+      GROUP BY s.id ORDER BY revenue DESC,s.name`;
+    const previousDays = days.splice(0, period);
+    const sum = (series: typeof days) =>
+      series.reduce(
+        (acc, d) => ({
+          orders: acc.orders + d.orders,
+          sales: acc.sales + d.sales,
+          revenue: acc.revenue + d.revenue,
+        }),
+        { orders: 0, sales: 0, revenue: 0 },
+      );
+    const totals = sum(days);
+    const previous = sum(previousDays);
+    for (const total of [totals, previous]) total.revenue = Math.round(total.revenue * 100) / 100;
 
     return {
-      period: query.period,
+      period,
+      previous,
+      stores,
+      inventory,
+      asOf: new Intl.DateTimeFormat('sv-SE', { timeZone: tz }).format(now),
       timezone: tz,
       currency: 'RUB',
       days,
@@ -138,6 +169,48 @@ export class AnalyticsService {
       lowStock,
       lowStockThreshold: LOW_STOCK_THRESHOLD,
     };
+  }
+
+  async feed(userId: string): Promise<FeedItem[]> {
+    const shop = { userId };
+    const common = { include: { shop: { select: { name: true } } }, take: 12 } as const;
+    const [orders, reviews, products] = await Promise.all([
+      this.prisma.order.findMany({ ...common, where: { shop }, orderBy: { orderedAt: 'desc' } }),
+      this.prisma.review.findMany({
+        ...common,
+        where: { shop, rating: { lte: 2 } },
+        orderBy: { publishedAt: 'desc' },
+      }),
+      this.prisma.product.findMany({
+        ...common,
+        where: { shop, lowStockSince: { not: null } },
+        orderBy: { lowStockSince: 'desc' },
+      }),
+    ]);
+    const items: FeedItem[] = [
+      ...products.map((p) => ({
+        id: 'stock-' + p.id + p.lowStockSince!.getTime(),
+        kind: 'stock' as const,
+        shop: p.shop.name,
+        time: p.lowStockSince!.toISOString(),
+        message: `Осталось до 5 шт. · ${p.title}`,
+      })),
+      ...reviews.map((r) => ({
+        id: 'review-' + r.id,
+        kind: 'review' as const,
+        shop: r.shop.name,
+        time: r.publishedAt.toISOString(),
+        message: `Оценка ${r.rating} из 5 · ${r.productName}`,
+      })),
+      ...orders.map((o) => ({
+        id: 'order-' + o.id,
+        kind: 'order' as const,
+        shop: o.shop.name,
+        time: o.orderedAt.toISOString(),
+        message: `Заказ на ${o.price.toFixed(2)} ₽ · ${o.productExternalId}`,
+      })),
+    ];
+    return items.sort((a, b) => b.time.localeCompare(a.time));
   }
 
   async orders(userId: string, query: OrdersQuery): Promise<OrdersResponse> {
@@ -183,6 +256,7 @@ export class AnalyticsService {
         externalId: string;
         productExternalId: string;
         title: string | null;
+        imageUrl: string | null;
         article: string | null;
         status: OrderStatus;
         price: number;
@@ -195,7 +269,7 @@ export class AnalyticsService {
     >`
       SELECT o."id", o."shopId" AS "shopId", s."name" AS "shopName", s."marketplace",
              o."externalId" AS "externalId", o."productExternalId" AS "productExternalId",
-             p."title", p."article", o."status", o."price"::float8 AS price, o."currency",
+             p."title", p."article",p."imageUrl", o."status", o."price"::float8 AS price, o."currency",
              o."orderedAt" AS "orderedAt", o."statusChangedAt" AS "statusChangedAt",
              o."warehouseName" AS "warehouseName", o."destinationCity" AS "destinationCity"
       FROM "Order" o

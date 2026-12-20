@@ -23,10 +23,26 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 
 const shopIdSchema = z.uuid({ version: 'v4', error: 'Неверный id магазина' });
 
-export const dashboardQuerySchema = z.object({
-  period: z.enum(['7', '30']).default('7').transform(Number),
-  shopId: shopIdSchema.optional(),
-});
+export function calendarLength(from: string, to: string) {
+  return (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+}
+
+export const dashboardQuerySchema = z
+  .object({
+    period: z.enum(['7', '30']).default('7').transform(Number),
+    shopId: shopIdSchema.optional(),
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+  })
+  .refine(
+    ({ from, to }) => {
+      if (!from && !to) return true;
+      if (!from || !to || from < '1900-01-01') return false;
+      const count = calendarLength(from, to);
+      return count > 0 && count <= 366;
+    },
+    { message: 'Выберите от 1 до 366 дней' },
+  );
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
 
 /** One calendar day in the user's timezone. */
@@ -40,12 +56,29 @@ export const dashboardDaySchema = z.object({
   revenue: z.number(),
 });
 
+const summarySchema = dashboardDaySchema.omit({ date: true });
 export const dashboardResponseSchema = z.object({
   period: z.number().int(),
   timezone: z.string(),
   currency: z.string(),
   days: z.array(dashboardDaySchema),
-  totals: z.object({ orders: z.number().int(), sales: z.number().int(), revenue: z.number() }),
+  totals: summarySchema,
+  previous: summarySchema,
+  asOf: z.iso.date(),
+  stores: z.array(
+    summarySchema.extend({ id: z.string(), name: z.string(), marketplace: marketplaceSchema }),
+  ),
+  inventory: z.array(
+    z.object({
+      shopId: z.string(),
+      externalId: z.string(),
+      article: z.string(),
+      title: z.string(),
+      imageUrl: z.string().nullable(),
+      quantity: z.number(),
+      sold30: z.number(),
+    }),
+  ),
   topProducts: z.array(
     z.object({
       shopId: z.uuid(),
@@ -98,6 +131,7 @@ export const orderItemSchema = z.object({
   externalId: z.string(),
   productExternalId: z.string(),
   title: z.string().nullable(),
+  imageUrl: z.string().nullable(),
   article: z.string().nullable(),
   status: orderStatusSchema,
   price: z.number(),
@@ -115,3 +149,10 @@ export const ordersResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type OrdersResponse = z.infer<typeof ordersResponseSchema>;
+export type FeedItem = {
+  id: string;
+  kind: 'order' | 'stock' | 'review';
+  time: string;
+  shop: string;
+  message: string;
+};

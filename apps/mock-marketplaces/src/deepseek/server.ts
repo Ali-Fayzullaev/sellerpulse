@@ -43,6 +43,31 @@ type ChatRequest = z.infer<typeof requestSchema>;
 /** A plausible, deterministic reply built from the review the prompt contains. */
 function draftFor(request: ChatRequest): string {
   const user = request.messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
+  if (request.messages[0]?.content?.startsWith('Ты аналитик продаж')) {
+    const stats = z
+      .object({
+        totals: z.object({ revenue: z.number(), sales: z.number() }),
+        previous: z.object({ revenue: z.number() }),
+        urgent: z.number(),
+        low: z.number(),
+      })
+      .safeParse(JSON.parse(user));
+    if (!stats.success) return 'Недостаточно данных';
+    const { totals, previous, urgent, low } = stats.data;
+    const change = Math.round(totals.revenue - previous.revenue);
+    return (
+      'Тестовый разбор. ' +
+      (change === 0
+        ? 'Выручка не изменилась.'
+        : `Выручка ${change > 0 ? 'выросла' : 'снизилась'} на ${Math.abs(change).toLocaleString('ru-RU')} ₽. `) +
+      (urgent
+        ? ` У ${urgent} позиций запас максимум на неделю. Проверьте сроки поставки. `
+        : ` Позиций с остатком до 5 шт. — ${low}. `) +
+      (totals.sales
+        ? 'Сравните выкупы у лидеров продаж за оба периода.'
+        : 'Проверьте синхронизацию и расширьте период, выкупов пока нет.')
+    );
+  }
   const rating = Number(/Оценка:\s*(\d)/.exec(user)?.[1] ?? 3);
   const product = /Товар:\s*(.+)/.exec(user)?.[1]?.trim() ?? 'товар';
   if (rating <= 2) {

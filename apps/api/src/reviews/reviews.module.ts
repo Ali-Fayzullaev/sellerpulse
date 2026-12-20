@@ -9,6 +9,7 @@ import { DEEPSEEK, ReviewsService } from './reviews.service.js';
 @Module({
   imports: [AuthModule],
   controllers: [ReviewsController],
+  exports: [DEEPSEEK],
   providers: [
     {
       provide: DEEPSEEK,
