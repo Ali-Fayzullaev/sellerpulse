@@ -321,6 +321,26 @@ describe('detector', () => {
     ]);
   });
 
+  it('reports low stock when stocks were saved before their products', async () => {
+    const { shopId } = await seededShop();
+    await prisma.product.deleteMany({ where: { shopId } });
+    await setStock(shopId, 2);
+    expect(await detectEvents(prisma, clock, shopId, 'STOCKS')).toBe(0); // no product yet
+    await prisma.product.create({
+      data: {
+        shopId,
+        externalId: '100',
+        article: 'ART-100',
+        title: 'Тёплый рюкзак',
+        brand: 'Пример',
+        subjectName: 'Рюкзаки',
+        sourceUpdatedAt: new Date(clock.now()),
+      },
+    });
+    expect(await detectEvents(prisma, clock, shopId, 'PRODUCTS')).toBe(1);
+    expect(await detectEvents(prisma, clock, shopId, 'STOCKS')).toBe(0); // same episode
+  });
+
   it('does not report stock that was already low before Telegram was linked', async () => {
     const { user, chatId, shopId } = await seededShop({ linked: false });
     await setStock(shopId, 2);

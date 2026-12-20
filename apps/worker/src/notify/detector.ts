@@ -59,8 +59,9 @@ export async function detectEvents(
   const now = new Date(clock.now());
 
   // Low-stock episodes are tracked even without Telegram, so linking later does not
-  // report products that were already low.
-  if (entity === 'STOCKS') {
+  // report products that were already low. Checked after products too: on a new shop
+  // stocks may finish first, before the products they belong to are saved.
+  if (entity === 'STOCKS' || entity === 'PRODUCTS') {
     const fresh = await markLowStock(prisma, shopId, now);
     if (!owner.linkedAt || !owner.notifyLowStock) return 0;
     return save(prisma, owner, 'LOW_STOCK', now, fresh);
