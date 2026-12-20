@@ -1,7 +1,7 @@
 # Mock-сервер маркетплейсов
 
 `apps/mock-marketplaces` повторяет нужные методы Seller API на вымышленных данных.
-Методы и поля: [wb-api-v1.md](wb-api-v1.md). Ozon: будет добавлен после сверки с `docs/ozon/`.
+Методы и поля описаны в документации для [WB](wb-api-v1.md) и [Ozon](ozon-connector.md).
 
 ## Адреса
 

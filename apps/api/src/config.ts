@@ -20,6 +20,7 @@ const envSchema = z.object({
   ENCRYPTION_KEY: z
     .string()
     .refine((v) => Buffer.from(v, 'base64').length === 32, 'must be 32 bytes encoded as base64'),
+  OZON_API_URL: z.url().default('http://localhost:4020'),
   WB_COMMON_API_URL: z.url().default('http://localhost:4010/common-api'),
   WB_CONTENT_API_URL: z.url().default('http://localhost:4010/content-api'),
   WB_ANALYTICS_API_URL: z.url().default('http://localhost:4010/seller-analytics-api'),
