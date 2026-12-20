@@ -97,24 +97,41 @@ export class ReviewsService {
     });
     const page = rows.slice(0, query.limit);
     const last = page.at(-1);
+    const products = page.length
+      ? await this.prisma.product.findMany({
+          where: {
+            shop: { userId },
+            OR: page.map((r) => ({ shopId: r.shopId, externalId: r.productExternalId })),
+          },
+          select: { shopId: true, externalId: true, imageUrl: true, title: true },
+        })
+      : [];
+    const catalog = new Map(products.map((p) => [p.shopId + ':' + p.externalId, p]));
     return {
-      items: page.map((r): ReviewItem => ({
-        id: r.id,
-        shopId: r.shopId,
-        shopName: r.shop.name,
-        marketplace: r.shop.marketplace,
-        productExternalId: r.productExternalId,
-        productName: r.productName,
-        rating: r.rating,
-        text: r.text,
-        pros: r.pros,
-        cons: r.cons,
-        authorName: r.authorName,
-        answered: r.answered,
-        answerText: r.answerText,
-        publishedAt: r.publishedAt.toISOString(),
-        draft: r.draft ? { text: r.draft.text, createdAt: r.draft.updatedAt.toISOString() } : null,
-      })),
+      items: page.map((r): ReviewItem => {
+        const product = catalog.get(r.shopId + ':' + r.productExternalId);
+        return {
+          id: r.id,
+          shopId: r.shopId,
+          shopName: r.shop.name,
+          marketplace: r.shop.marketplace,
+          productExternalId: r.productExternalId,
+          productName:
+            r.shop.marketplace === 'OZON' ? (product?.title ?? r.productName) : r.productName,
+          imageUrl: product?.imageUrl ?? null,
+          rating: r.rating,
+          text: r.text,
+          pros: r.pros,
+          cons: r.cons,
+          authorName: r.authorName,
+          answered: r.answered,
+          answerText: r.answerText,
+          publishedAt: r.publishedAt.toISOString(),
+          draft: r.draft
+            ? { text: r.draft.text, createdAt: r.draft.updatedAt.toISOString() }
+            : null,
+        };
+      }),
       nextCursor: rows.length > query.limit && last ? encodeReviewCursor(last) : null,
     };
   }

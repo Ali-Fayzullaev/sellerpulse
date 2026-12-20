@@ -11,10 +11,12 @@ import {
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { inputClass, Notice } from '@/components/auth-card';
+import { ProductPhoto } from '@/components/product-photo';
 import { useSession } from '@/components/session';
 import {
   Card,
   EmptyState,
+  Skeleton,
   MARKETPLACE_LABELS,
   PageHeader,
   secondaryButtonClass,
@@ -103,7 +105,7 @@ function Orders() {
     <>
       <PageHeader title="Заказы" />
       <Card className="mb-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.45fr]">
+        <div className="filters grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_1fr_1.45fr]">
           <label className="flex flex-col gap-1 text-sm">
             Магазин
             <select
@@ -184,7 +186,9 @@ function Orders() {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      {!error && !loading && items.length === 0 ? (
+      {loading && !items.length ? (
+        <Skeleton />
+      ) : !error && !loading && items.length === 0 ? (
         <Card>
           <EmptyState>
             {hasFilters ? 'Нет заказов с такими фильтрами' : 'Заказов пока нет'}
@@ -257,6 +261,9 @@ function OrdersTable({ items, timezone }: { items: OrderItem[]; timezone: string
                 {formatDateTime(o.orderedAt, timezone)}
               </td>
               <td className="max-w-72 px-4 py-2.5">
+                <div className="float-left mr-3">
+                  <ProductPhoto title={productName(o)} imageUrl={o.imageUrl} />
+                </div>
                 <div className="truncate font-medium">{productName(o)}</div>
                 <div className="text-xs text-zinc-500">{o.article ?? o.productExternalId}</div>
               </td>
@@ -287,9 +294,10 @@ function OrdersCards({ items, timezone }: { items: OrderItem[]; timezone: string
     <ul className="flex flex-col gap-3 md:hidden">
       {items.map((o) => (
         <li key={o.id} className="panel p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="truncate text-sm font-medium">{productName(o)}</div>
+          <div className="flex items-start gap-3">
+            <ProductPhoto title={productName(o)} imageUrl={o.imageUrl} />
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold">{productName(o)}</div>
               <div className="text-xs text-zinc-500">{o.article ?? o.productExternalId}</div>
             </div>
             <span className="text-sm font-semibold whitespace-nowrap tabular-nums">

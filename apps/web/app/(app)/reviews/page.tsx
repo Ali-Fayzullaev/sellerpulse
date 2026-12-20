@@ -11,10 +11,12 @@ import { Sparkles } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { buttonClass, inputClass, Notice } from '@/components/auth-card';
+import { ProductPhoto } from '@/components/product-photo';
 import { useSession } from '@/components/session';
 import {
   Card,
   EmptyState,
+  Skeleton,
   MARKETPLACE_LABELS,
   PageHeader,
   secondaryButtonClass,
@@ -116,7 +118,7 @@ function Reviews() {
       </Notice>
 
       <Card className="my-6">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="filters grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1 text-sm">
             Магазин
             <select
@@ -172,7 +174,9 @@ function Reviews() {
 
       {error && <Notice kind="error">{error}</Notice>}
 
-      {!error && !loading && items.length === 0 ? (
+      {loading && !items.length ? (
+        <Skeleton />
+      ) : !error && !loading && items.length === 0 ? (
         <Card>
           <EmptyState>
             {hasFilters ? 'Нет отзывов с такими фильтрами' : 'Отзывов пока нет'}
@@ -276,6 +280,9 @@ function ReviewCard({
 
   return (
     <li className="panel p-4 sm:p-6">
+      <div className="float-left mr-3">
+        <ProductPhoto title={review.productName} imageUrl={review.imageUrl} />
+      </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <Stars rating={review.rating} />
         <span className="font-medium">{review.authorName || 'Покупатель'}</span>
@@ -288,7 +295,7 @@ function ReviewCard({
         {review.shopName} · {MARKETPLACE_LABELS[review.marketplace]}
       </div>
 
-      <div className="mt-3 flex flex-col gap-1.5 text-sm break-words">
+      <div className="clear-both pt-4 flex flex-col gap-1.5 text-sm break-words">
         {review.text && <p>{review.text}</p>}
         {review.pros && (
           <p>

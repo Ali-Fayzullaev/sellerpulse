@@ -33,6 +33,7 @@ export const reviewItemSchema = z.object({
   marketplace: marketplaceSchema,
   productExternalId: z.string(),
   productName: z.string(),
+  imageUrl: z.string().nullable(),
   rating: z.number().int(),
   text: z.string(),
   pros: z.string(),
