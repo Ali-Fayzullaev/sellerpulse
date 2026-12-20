@@ -8,7 +8,7 @@ import './globals.css';
 export const metadata: Metadata = {
   title: 'SellerPulse',
   description:
-    'SellerPulse — аналитика продаж, заказов, остатков и отзывов для продавцов Wildberries.',
+    'SellerPulse — аналитика продаж, заказов, остатков и отзывов для продавцов Wildberries и Ozon.',
 };
 
 export const viewport: Viewport = {

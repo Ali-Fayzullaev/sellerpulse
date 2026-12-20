@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import { Brand } from './brand';
 import { ThemeToggle } from './theme-toggle';
 import type { ReactNode } from 'react';
@@ -9,10 +10,15 @@ export function AuthCard({ title, children }: { title: string; children: ReactNo
         <Brand />
         <ThemeToggle />
       </header>
-      <section className="panel">
-        <h1>{title}</h1>
-        {children}
-      </section>
+      <div className="auth-pair">
+        <div className="auth-art" aria-hidden="true">
+          <Image unoptimized src="/parcel.webp" alt="" width={400} height={400} />
+        </div>
+        <section className="panel">
+          <h1>{title}</h1>
+          {children}
+        </section>
+      </div>
     </main>
   );
 }
@@ -26,7 +32,7 @@ export function Notice({ kind, children }: { kind: 'ok' | 'error' | 'info'; chil
   return (
     <p
       role={kind === 'error' ? 'alert' : 'status'}
-      className={`rounded-xl border px-4 py-3 text-sm leading-relaxed break-words ${styles}`}
+      className={`notice rounded-xl border px-4 py-3 text-sm leading-relaxed break-words ${styles}`}
     >
       {children}
     </p>

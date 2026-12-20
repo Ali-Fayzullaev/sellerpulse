@@ -265,3 +265,120 @@ a {
 .workspace .underline:hover {
   text-decoration: underline;
 }
+.auth-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  align-self: center;
+  width: min(100%, 1060px);
+  margin: auto;
+  min-width: 0;
+}
+.auth-art {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #834afa35, transparent 69%);
+  aspect-ratio: 1;
+}
+.auth-art img {
+  width: 73%;
+  transform: rotate(-8deg);
+  filter: drop-shadow(0 30px 20px #5b18cc26);
+}
+.product-photo {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  object-fit: cover;
+  background: var(--tint);
+  color: var(--accent);
+}
+.empty-state {
+  padding: 30px 10px;
+  text-align: center;
+  color: var(--secondary);
+  font-size: 14px;
+}
+.empty-state::before {
+  display: block;
+  content: '';
+  margin: 0 auto 15px;
+  width: 64px;
+  height: 64px;
+  background: url('/parcel.webp') center/contain no-repeat;
+  filter: grayscale(0.6);
+  opacity: 0.75;
+}
+.notice[role='alert'] {
+  border-left-width: 4px;
+  margin-block: 10px;
+}
+.skeleton {
+  display: grid;
+  gap: 16px;
+  padding: 14px;
+  background: var(--surface);
+  border-radius: 16px;
+}
+.skeleton i {
+  height: 38px;
+  background: linear-gradient(105deg, var(--line) 30%, var(--canvas) 50%, var(--line) 70%);
+  background-size: 250% 100%;
+  border-radius: 10px;
+}
+.skeleton i:first-child {
+  width: 55%;
+}
+.skeleton i:last-child {
+  width: 72%;
+}
+@keyframes shine {
+  to {
+    background-position: -160% 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0.3;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton i {
+    animation: shine 1.6s infinite;
+  }
+  .workspace main,
+  .auth-pair,
+  dialog[open],
+  .insights {
+    animation: arrive 0.28s ease-out;
+  }
+  .feature-icon,
+  .product-photo {
+    transition: transform 0.2s;
+  }
+  .feature:hover .feature-icon {
+    transform: rotate(-7deg);
+  }
+  .product-photo:hover {
+    transform: scale(1.1);
+  }
+}
+@media (max-width: 800px) {
+  .auth-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-art {
+    height: 120px;
+    justify-self: center;
+  }
+  .auth-art img {
+    width: 100%;
+  }
+  .auth-layout .panel {
+    margin: 10px auto;
+  }
+}

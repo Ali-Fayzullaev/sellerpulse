@@ -59,7 +59,7 @@ const questions = [
   ],
   [
     'Какие маркетплейсы доступны?',
-    'Сейчас можно подключить тестовые магазины Wildberries. Интеграция с Ozon пока недоступна.',
+    'Доступны тестовые магазины Wildberries и Ozon. Для Ozon введите Client-Id и тестовый API-ключ из формы подключения.',
   ],
   [
     'Может ли ИИ сам опубликовать ответ?',
@@ -93,7 +93,7 @@ export default function HomePage() {
           onClick={() => setMenu(false)}
         >
           <a href="#features">Возможности</a>
-          <a href="#demo">Демо</a>
+          <Link href="/demo">Демо-кабинет</Link>
           <a href="#faq">Вопросы и ответы</a>
           {!signedIn && (
             <Link className="mobile-register" href="/register">
@@ -137,7 +137,7 @@ export default function HomePage() {
         <section className="hero">
           <div className="hero-text">
             <div className="wb-label">
-              <span>WB</span>Для продавцов Wildberries
+              <span>WB</span>Wildberries и Ozon
             </div>
             <h1>
               Все продажи
@@ -196,6 +196,9 @@ export default function HomePage() {
               ))}
             </div>
             <Demo example={example} />
+            <Link href="/demo" className="btn primary mt-6">
+              Открыть демо-кабинет <ArrowRight size={18} />
+            </Link>
           </div>
         </section>
         <section id="faq" className="home-section questions">
@@ -213,7 +216,7 @@ export default function HomePage() {
       </main>
       <footer className="wrap">
         <Brand />
-        <p>Учебный проект на вымышленных данных. SellerPulse не связан с Wildberries.</p>
+        <p>Учебный проект на вымышленных данных. SellerPulse не связан с Wildberries или Ozon.</p>
       </footer>
     </div>
   );
