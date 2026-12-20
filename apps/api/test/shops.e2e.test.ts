@@ -1,5 +1,5 @@
 import type { LoggerService } from '@nestjs/common';
-import { buildWbServer } from '@sellerpulse/mock-marketplaces';
+import { buildOzonServer, buildWbServer } from '@sellerpulse/mock-marketplaces';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { CONNECT_LIMIT } from '../src/shops/shops.service.js';
@@ -27,6 +27,7 @@ class CaptureLogger implements LoggerService {
   fatal = this.push;
 }
 
+const ozon = buildOzonServer();
 let mock: FastifyInstance;
 let mockUrl: string;
 let ctx: TestContext;
@@ -42,6 +43,7 @@ const setMockState = (state: object) =>
   });
 
 beforeAll(async () => {
+  process.env['OZON_API_URL'] = await ozon.listen({ port: 0, host: '127.0.0.1' });
   mock = buildWbServer({ control: { rateLimits: false } });
   mockUrl = await mock.listen({ port: 0, host: '127.0.0.1' });
   process.env['WB_COMMON_API_URL'] = `${mockUrl}/common-api`;
@@ -68,6 +70,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await ctx.app.close();
   await mock.close();
+  await ozon.close();
   restore.forEach((fn) => fn());
 
   // Runs last, over everything every test in this file did (including all error paths).
@@ -179,14 +182,16 @@ describe('connect a WB shop', () => {
     await connect(auth, { marketplace: 'OZON', apiKey: WB_KEY }).expect(400); // no clientId
   });
 
-  it('Ozon is not supported yet', async () => {
+  it('checks Ozon credentials without exposing them', async () => {
     const auth = await seller();
     const res = await connect(auth, {
       marketplace: 'OZON',
       clientId: '123456',
       apiKey: 'ozon-demo-key-0001',
-    }).expect(501);
-    expect(res.body.code).toBe('MARKETPLACE_NOT_SUPPORTED_YET');
+    }).expect(201);
+    expect(res.body.marketplace).toBe('OZON');
+    expect(JSON.stringify(res.body)).not.toContain('ozon-demo-key-0001');
+    await connect(auth, { marketplace: 'OZON', clientId: '123456', apiKey: WRONG_KEY }).expect(422);
   });
 
   it(`limits connect attempts to ${CONNECT_LIMIT.perUser} per hour`, async () => {

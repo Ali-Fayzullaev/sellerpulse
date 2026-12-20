@@ -126,24 +126,12 @@ export class ShopsService {
       );
     }
 
-    if (input.marketplace === 'OZON') {
-      // Ozon methods are added after checking them against the documentation (docs/ozon/).
-      throw new HttpException(
-        {
-          statusCode: 501,
-          code: 'MARKETPLACE_NOT_SUPPORTED_YET',
-          message: 'Подключение Ozon появится позже',
-        },
-        HttpStatus.NOT_IMPLEMENTED,
-      );
-    }
-
     const fingerprint = this.secrets.fingerprint(input.apiKey);
     const duplicate = await this.prisma.shop.findUnique({
       where: {
         userId_marketplace_keyFingerprint: {
           userId,
-          marketplace: 'WB',
+          marketplace: input.marketplace,
           keyFingerprint: fingerprint,
         },
       },
@@ -151,7 +139,10 @@ export class ShopsService {
     });
     if (duplicate) throw this.alreadyConnected();
 
-    const { name, scopes } = await this.checkWbKey(input.apiKey);
+    const { name, scopes } =
+      input.marketplace === 'WB'
+        ? await this.checkWbKey(input.apiKey)
+        : await this.checkOzon(input.clientId, input.apiKey);
 
     const id = randomUUID();
     try {
@@ -159,8 +150,9 @@ export class ShopsService {
         data: {
           id,
           userId,
-          marketplace: 'WB',
+          marketplace: input.marketplace,
           name,
+          clientId: input.marketplace === 'OZON' ? input.clientId : null,
           apiKeyEnc: this.secrets.encrypt(input.apiKey, `shop:${id}`),
           keyFingerprint: fingerprint,
           scopes,
@@ -184,6 +176,15 @@ export class ShopsService {
   }
 
   /** Checks the key with real API calls: seller-info, then /ping per category. */
+  private async checkOzon(clientId: string, apiKey: string) {
+    try {
+      await this.clients.ozon(clientId, apiKey).check();
+    } catch (error) {
+      marketplaceFailure(error);
+    }
+    return { name: 'Ozon · ' + clientId, scopes: ['products'] };
+  }
+
   private async checkWbKey(apiKey: string): Promise<{ name: string; scopes: WbCategory[] }> {
     const client = this.clients.wb(apiKey);
     let name: string;

@@ -12,6 +12,7 @@ import { buttonClass, inputClass, Notice } from '@/components/auth-card';
 import {
   Card,
   EmptyState,
+  Skeleton,
   MARKETPLACE_LABELS,
   PageHeader,
   secondaryButtonClass,
@@ -40,6 +41,7 @@ export default function ShopsPage() {
       <PageHeader title="Магазины" />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <div className="flex min-w-0 flex-col gap-4">
+          {shops.loading && !shops.data && <Skeleton />}
           {shops.error && <Notice kind="error">{shops.error}</Notice>}
           {shops.data?.length === 0 && (
             <Card>
@@ -117,7 +119,7 @@ function ShopCard({ shop, onRemoved }: { shop: ShopResponse; onRemoved: () => vo
     <Card>
       <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span aria-hidden className="market-icon">
+          <span aria-hidden className="market-icon" data-market={shop.marketplace}>
             {shop.marketplace}
           </span>
           <div className="min-w-0">
@@ -185,6 +187,15 @@ function ShopCard({ shop, onRemoved }: { shop: ShopResponse; onRemoved: () => vo
 }
 
 function ConnectForm({ onConnected }: { onConnected: () => void }) {
+  const [ozon, setOzon] = useState(false);
+  const [clientId, setClientId] = useState('');
+  function changeMarket(next: boolean) {
+    setOzon(next);
+    setApiKey('');
+    setClientId('');
+    setError('');
+    setDone('');
+  }
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
   const [done, setDone] = useState('');
@@ -192,7 +203,9 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const parsed = connectShopSchema.safeParse({ marketplace: 'WB', apiKey });
+    const parsed = connectShopSchema.safeParse(
+      ozon ? { marketplace: 'OZON', clientId, apiKey } : { marketplace: 'WB', apiKey },
+    );
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Проверьте ключ');
       return;
@@ -215,17 +228,53 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
   return (
     <Card title="Подключить магазин" className="self-start">
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
-        <fieldset className="flex flex-col gap-2 text-sm">
+        <fieldset disabled={busy} className="flex flex-col gap-2 text-sm">
           <legend className="mb-1">Маркетплейс</legend>
           <label className="flex items-center gap-2">
-            <input type="radio" name="marketplace" value="WB" defaultChecked />
+            <input
+              type="radio"
+              name="marketplace"
+              value="WB"
+              checked={!ozon}
+              onChange={() => changeMarket(false)}
+            />
             Wildberries
           </label>
-          <label className="flex items-center gap-2 text-zinc-400">
-            <input type="radio" name="marketplace" value="OZON" disabled />
-            Ozon (появится позже)
+          <label className="flex items-center gap-2">
+            <input
+              type="radio"
+              name="marketplace"
+              value="OZON"
+              checked={ozon}
+              onChange={() => changeMarket(true)}
+            />
+            Ozon
           </label>
         </fieldset>
+        {ozon && (
+          <label className="flex flex-col text-sm">
+            Client-Id
+            <input
+              className="field"
+              inputMode="numeric"
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+            />
+          </label>
+        )}
+        {DEMO_MODE && (
+          <button
+            type="button"
+            disabled={busy}
+            className="btn outline-btn"
+            onClick={() => {
+              setApiKey(ozon ? 'ozon-demo-key-0001' : 'wb-demo-key-1');
+              if (ozon) setClientId('123456');
+            }}
+          >
+            Заполнить тестовые данные
+          </button>
+        )}
         <label className="flex flex-col gap-1 text-sm">
           API-ключ
           <input
@@ -238,9 +287,13 @@ function ConnectForm({ onConnected }: { onConnected: () => void }) {
             aria-describedby="key-hint"
           />
           <span id="key-hint" className="mt-1 text-xs leading-relaxed text-zinc-500">
-            {DEMO_MODE
-              ? 'Учебный стенд. Введите wb-demo-key-1 или wb-demo-key-2. Не используйте реальный ключ.'
-              : 'Нужны категории «Контент» и «Аналитика», доступ только на чтение. Ключ хранится зашифрованным и больше нигде не показывается.'}
+            {ozon
+              ? DEMO_MODE
+                ? 'Демо Ozon · Client-Id 123456, ключ ozon-demo-key-0001. Не вводите настоящий ключ.'
+                : 'Нужен доступ к каталогу, остаткам и отправлениям. Для отзывов могут потребоваться дополнительные права.'
+              : DEMO_MODE
+                ? 'Учебный стенд. Введите wb-demo-key-1 или wb-demo-key-2. Не используйте реальный ключ.'
+                : 'Нужны категории «Контент» и «Аналитика», доступ только на чтение. Ключ хранится зашифрованным и больше нигде не показывается.'}
           </span>
         </label>
         {error && <Notice kind="error">{error}</Notice>}
