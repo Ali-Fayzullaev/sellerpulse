@@ -4,7 +4,9 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
   return (
     <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
       <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
-      {children && <div className="flex max-w-full flex-wrap items-center gap-3">{children}</div>}
+      {children && (
+        <div className="page-actions flex max-w-full flex-wrap items-center gap-3">{children}</div>
+      )}
     </div>
   );
 }
@@ -40,7 +42,7 @@ export function PeriodPicker({
   value,
   onChange,
 }: {
-  value: '7' | '30';
+  value: '7' | '30' | null;
   onChange: (period: '7' | '30') => void;
 }) {
   return (
@@ -54,8 +56,18 @@ export function PeriodPicker({
   );
 }
 
+export function Skeleton() {
+  return (
+    <div className="skeleton" role="status" aria-label="Загрузка данных">
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
 export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="py-6 text-center text-sm text-zinc-500">{children}</p>;
+  return <p className="empty-state">{children}</p>;
 }
 
 export const MARKETPLACE_LABELS = { WB: 'Wildberries', OZON: 'Ozon' } as const;
